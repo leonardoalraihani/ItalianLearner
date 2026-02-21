@@ -27,6 +27,12 @@ def index(request):
 def _build_prompt(item, direction):
     if direction == "nl_to_it":
         return {
+def question(request):
+    item = random.choice(VOCAB)
+    direction = request.GET.get("direction", "it_to_nl")
+
+    if direction == "nl_to_it":
+        payload = {
             "prompt": item["dutch"],
             "answer": item["italian"],
             "direction": direction,
@@ -74,6 +80,15 @@ def match_pairs(request):
     dutch_words = [p["dutch"] for p in pairs]
     random.shuffle(dutch_words)
     return JsonResponse({"italian": italian_words, "dutch": dutch_words, "pairs": pairs})
+    else:
+        payload = {
+            "prompt": item["italian"],
+            "answer": item["dutch"],
+            "direction": "it_to_nl",
+            "label": "Italian → Dutch",
+        }
+
+    return JsonResponse(payload)
 
 
 @csrf_exempt
@@ -81,6 +96,7 @@ def check_answer(request):
     if request.method != "POST":
         return JsonResponse({"detail": "Method not allowed"}, status=405)
 
+    
     try:
         body = json.loads(request.body or b"{}")
     except json.JSONDecodeError:
