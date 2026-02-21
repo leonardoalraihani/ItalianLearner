@@ -164,46 +164,144 @@
 
       const area = document.getElementById('matchArea');
       area.innerHTML = '';
-      data.italian.forEach((word) => {
-        const row = document.createElement('div');
-        row.className = 'match-row';
+      const board = document.createElement('div');
+      board.className = 'match-board';
 
-        const label = document.createElement('span');
+      const italianCol = document.createElement('div');
+      italianCol.className = 'match-col';
+      const italianTitle = document.createElement('h4');
+      italianTitle.textContent = 'Italiaans';
+      italianCol.appendChild(italianTitle);
+
+      const dutchCol = document.createElement('div');
+      dutchCol.className = 'match-col';
+      const dutchTitle = document.createElement('h4');
+      dutchTitle.textContent = 'Nederlands';
+      dutchCol.appendChild(dutchTitle);
+
+      const assignedByDutch = new Map();
+      const assignedByItalian = new Map();
+
+      function clearSlot(dutchWord) {
+        const slot = dutchCol.querySelector(`[data-dutch="${dutchWord}"]`);
+        if (!slot) {
+          return;
+        }
+        const drop = slot.querySelector('.slot-drop');
+        const dropText = drop.querySelector('.slot-text');
+        const itWord = assignedByDutch.get(dutchWord);
+        if (itWord) {
+          assignedByItalian.delete(itWord);
+          assignedByDutch.delete(dutchWord);
+        }
+        drop.classList.remove('filled');
+        dropText.textContent = 'Sleep Italiaans woord hier';
+        slot.classList.remove('correct-answer', 'incorrect-answer');
+      }
+
+      function assignWord(itWord, dutchWord) {
+        const existingDutch = assignedByItalian.get(itWord);
+        if (existingDutch) {
+          clearSlot(existingDutch);
+        }
+        const existingItalian = assignedByDutch.get(dutchWord);
+        if (existingItalian) {
+          assignedByItalian.delete(existingItalian);
+        }
+
+        assignedByItalian.set(itWord, dutchWord);
+        assignedByDutch.set(dutchWord, itWord);
+
+        const slot = dutchCol.querySelector(`[data-dutch="${dutchWord}"]`);
+        const drop = slot.querySelector('.slot-drop');
+        const dropText = drop.querySelector('.slot-text');
+        drop.classList.add('filled');
+        dropText.textContent = itWord;
+        drop.classList.remove('drop-animate');
+        void drop.offsetWidth;
+        drop.classList.add('drop-animate');
+        slot.classList.remove('correct-answer', 'incorrect-answer');
+      }
+
+      data.italian.forEach((word) => {
+        const card = document.createElement('div');
+        card.className = 'match-card';
+        card.textContent = word;
+        card.setAttribute('draggable', 'true');
+        card.addEventListener('dragstart', (event) => {
+          card.classList.add('dragging');
+          event.dataTransfer.setData('text/plain', word);
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('dragging');
+        });
+        italianCol.appendChild(card);
+      });
+
+      data.dutch.forEach((word) => {
+        const slot = document.createElement('div');
+        slot.className = 'match-slot';
+        slot.dataset.dutch = word;
+
+        const label = document.createElement('div');
+        label.className = 'slot-label';
         label.textContent = word;
 
-        const select = document.createElement('select');
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.textContent = 'Kies vertaling';
-        select.appendChild(placeholder);
+        const drop = document.createElement('div');
+        drop.className = 'slot-drop';
+        const dropText = document.createElement('span');
+        dropText.className = 'slot-text';
+        dropText.textContent = 'Sleep Italiaans woord hier';
 
-        data.dutch.forEach((d) => {
-          const o = document.createElement('option');
-          o.value = d;
-          o.textContent = d;
-          select.appendChild(o);
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.textContent = 'Wissen';
+        clearBtn.addEventListener('click', () => clearSlot(word));
+
+        drop.appendChild(dropText);
+        drop.appendChild(clearBtn);
+
+        drop.addEventListener('dragover', (event) => {
+          event.preventDefault();
+        });
+        drop.addEventListener('drop', (event) => {
+          event.preventDefault();
+          const itWord = event.dataTransfer.getData('text/plain');
+          if (itWord) {
+            assignWord(itWord, word);
+          }
         });
 
-        row.appendChild(label);
-        row.appendChild(select);
-        area.appendChild(row);
+        slot.appendChild(label);
+        slot.appendChild(drop);
+        dutchCol.appendChild(slot);
       });
+
+      board.appendChild(italianCol);
+      board.appendChild(dutchCol);
+      area.appendChild(board);
 
       const checkBtn = document.createElement('button');
       checkBtn.textContent = 'Controleer koppelingen';
       checkBtn.className = 'secondary';
       checkBtn.addEventListener('click', () => {
         const map = Object.fromEntries(data.pairs.map((p) => [p.italian, p.dutch]));
-        const rows = area.querySelectorAll('.match-row');
         let correct = 0;
-        rows.forEach((row) => {
-          const it = row.querySelector('span').textContent;
-          const selected = row.querySelector('select').value;
-          if (selected === map[it]) {
+
+        data.dutch.forEach((dutchWord) => {
+          const slot = dutchCol.querySelector(`[data-dutch="${dutchWord}"]`);
+          slot.classList.remove('correct-answer', 'incorrect-answer');
+          const itWord = assignedByDutch.get(dutchWord);
+
+          if (itWord && map[itWord] === dutchWord) {
             correct += 1;
+            slot.classList.add('correct-answer');
+          } else if (itWord) {
+            slot.classList.add('incorrect-answer');
           }
         });
-        document.getElementById('feedback').textContent = `Je hebt ${correct}/${rows.length} goed.`;
+
+        document.getElementById('feedback').textContent = `Je hebt ${correct}/${data.dutch.length} goed.`;
       });
       area.appendChild(checkBtn);
       document.getElementById('matchPanel').classList.remove('hidden');
@@ -279,6 +377,11 @@
       document.getElementById('readingText').textContent = data.text;
       document.getElementById('readingFeedback').textContent = '';
       renderReadingQuestions(data.questions || []);
+      
+        // Clear any previous feedback styling
+        document.querySelectorAll('.reading-options label').forEach(label => {
+          label.classList.remove('correct-answer', 'incorrect-answer');
+        });
     }
 
     function checkReadingExam() {
@@ -287,17 +390,38 @@
         return;
       }
 
+        // Clear previous feedback styling
+        document.querySelectorAll('.reading-options label').forEach(label => {
+          label.classList.remove('correct-answer', 'incorrect-answer');
+        });
+
       let correct = 0;
       let answered = 0;
 
       (currentReading.questions || []).forEach((question, index) => {
         const selected = document.querySelector(`input[name="reading-q-${index}"]:checked`);
+          const correctAnswer = question.answer;
+        
         if (!selected) {
           return;
         }
         answered += 1;
-        if (selected.value === question.answer) {
+        
+          const selectedLabel = selected.parentElement;
+        
+          if (selected.value === correctAnswer) {
           correct += 1;
+            selectedLabel.classList.add('correct-answer');
+          } else {
+            selectedLabel.classList.add('incorrect-answer');
+          
+            // Also highlight the correct answer
+            const allInputs = document.querySelectorAll(`input[name="reading-q-${index}"]`);
+            allInputs.forEach(input => {
+              if (input.value === correctAnswer) {
+                input.parentElement.classList.add('correct-answer');
+              }
+            });
         }
       });
 
