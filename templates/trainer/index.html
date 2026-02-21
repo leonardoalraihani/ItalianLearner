@@ -56,6 +56,19 @@
 
       <div class="actions">
         <button id="next">Start / Next</button>
+      <label for="direction">Practice direction</label>
+      <select id="direction">
+        <option value="it_to_nl">Italian → Dutch</option>
+        <option value="nl_to_it">Dutch → Italian</option>
+      </select>
+
+      <p id="mode"></p>
+      <h2 id="prompt">Click "New Question" to begin</h2>
+      <input id="answer" type="text" placeholder="Type your translation">
+
+      <div class="actions">
+        <button id="check">Check</button>
+        <button id="next">New Question</button>
       </div>
 
       <p id="feedback"></p>
@@ -184,12 +197,27 @@
     }
 
     async function checkTypingAnswer() {
+    async function loadQuestion() {
+      const direction = document.getElementById('direction').value;
+      const response = await fetch(`/api/question?direction=${direction}`);
+      const data = await response.json();
+
+      currentAnswer = data.answer;
+      document.getElementById('mode').textContent = data.label;
+      document.getElementById('prompt').textContent = data.prompt;
+      document.getElementById('feedback').textContent = '';
+      document.getElementById('answer').value = '';
+      document.getElementById('answer').focus();
+    }
+
+    async function checkAnswer() {
       const given = document.getElementById('answer').value;
       const response = await fetch('/api/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ given, expected: currentAnswer })
       });
+
       const data = await response.json();
       document.getElementById('feedback').textContent = data.correct
         ? '✅ Correct!'
@@ -202,6 +230,8 @@
       document.getElementById('flashAnswer').textContent = `Answer: ${currentAnswer}`;
     });
     document.getElementById('mode').addEventListener('change', loadMode);
+    document.getElementById('next').addEventListener('click', loadQuestion);
+    document.getElementById('check').addEventListener('click', checkAnswer);
   </script>
 </body>
 </html>
