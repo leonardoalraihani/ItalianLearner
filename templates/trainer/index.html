@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="nl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,14 +8,27 @@
   <link rel="stylesheet" href="{% static 'trainer/style.css' %}">
 </head>
 <body>
-  <main class="container">
-    <h1>Italian B1 Vocabulary Trainer (Django)</h1>
-    <p class="subtitle">Practice with a starter pool of {{ total_words }} words.</p>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="#top">Italian B1 Trainer</a>
+      <div class="nav-links">
+        <a href="#vocab">Woordtrainer</a>
+        <a href="#reading">Begrijpend Lezen</a>
+      </div>
+    </div>
+  </nav>
 
-    <section class="card">
+  <main id="top" class="container">
+    <header class="hero">
+      <h1>Italiaans leren op B1-niveau</h1>
+      <p class="subtitle">Woordenschat: {{ total_words }} unieke paren ({{ total_entries }} invoerregels).</p>
+    </header>
+
+    <section id="vocab" class="card">
+      <h2>Woordtrainer</h2>
       <div class="row">
         <div>
-          <label for="mode">Learning game</label>
+          <label for="mode">Leerstand</label>
           <select id="mode">
             <option value="flashcards">1) Flashcards</option>
             <option value="typing">2) Typing Challenge</option>
@@ -24,24 +37,24 @@
           </select>
         </div>
         <div>
-          <label for="direction">Practice direction</label>
+          <label for="direction">Richting</label>
           <select id="direction">
-            <option value="it_to_nl">Italian → Dutch</option>
-            <option value="nl_to_it">Dutch → Italian</option>
+            <option value="it_to_nl">Italiaans → Nederlands</option>
+            <option value="nl_to_it">Nederlands → Italiaans</option>
           </select>
         </div>
       </div>
 
-      <p id="modeLabel"></p>
-      <h2 id="prompt">Choose a game and click "Start / Next"</h2>
+      <p id="modeLabel" class="mode-label"></p>
+      <h3 id="prompt">Kies een modus en klik op Start / Volgende</h3>
 
       <div id="typingPanel" class="panel hidden">
-        <input id="answer" type="text" placeholder="Type your translation">
-        <button id="check">Check</button>
+        <input id="answer" type="text" placeholder="Typ je vertaling">
+        <button id="check" class="secondary">Controleren</button>
       </div>
 
       <div id="flashcardPanel" class="panel hidden">
-        <button id="reveal">Reveal answer</button>
+        <button id="reveal" class="secondary">Toon antwoord</button>
         <p id="flashAnswer"></p>
       </div>
 
@@ -50,33 +63,39 @@
       </div>
 
       <div id="matchPanel" class="panel hidden">
-        <p>Select matching Dutch translation for each Italian word.</p>
+        <p>Kies de juiste Nederlandse vertaling per Italiaans woord.</p>
         <div id="matchArea"></div>
       </div>
 
       <div class="actions">
-        <button id="next">Start / Next</button>
-      <label for="direction">Practice direction</label>
-      <select id="direction">
-        <option value="it_to_nl">Italian → Dutch</option>
-        <option value="nl_to_it">Dutch → Italian</option>
-      </select>
-
-      <p id="mode"></p>
-      <h2 id="prompt">Click "New Question" to begin</h2>
-      <input id="answer" type="text" placeholder="Type your translation">
-
-      <div class="actions">
-        <button id="check">Check</button>
-        <button id="next">New Question</button>
+        <button id="next">Start / Volgende</button>
       </div>
 
-      <p id="feedback"></p>
+      <p id="feedback" class="feedback"></p>
+    </section>
+
+    <section id="reading" class="card">
+      <h2>Begrijpend Lezen (CEFR B1)</h2>
+      <p class="subtitle">Krijg telkens een willekeurig B1-verhaal met meerkeuzevragen.</p>
+      <p class="exam-count">{{ reading_exams_count }} examens beschikbaar</p>
+
+      <div class="actions">
+        <button id="newReading">Nieuw leesexamen</button>
+        <button id="checkReading" class="secondary">Controleer antwoorden</button>
+      </div>
+
+      <p id="readingLevel" class="mode-label"></p>
+      <h3 id="readingTitle">Klik op Nieuw leesexamen</h3>
+      <p id="readingText" class="reading-text"></p>
+
+      <div id="readingQuestions" class="reading-questions"></div>
+      <p id="readingFeedback" class="feedback"></p>
     </section>
   </main>
 
   <script>
     let currentAnswer = '';
+    let currentReading = null;
 
     function hidePanels() {
       for (const id of ['typingPanel', 'flashcardPanel', 'multipleChoicePanel', 'matchPanel']) {
@@ -130,7 +149,7 @@
           const correct = option.trim().toLowerCase() === currentAnswer.trim().toLowerCase();
           document.getElementById('feedback').textContent = correct
             ? '✅ Correct!'
-            : `❌ Correct answer: ${currentAnswer}`;
+            : `❌ Correct antwoord: ${currentAnswer}`;
         });
         options.appendChild(btn);
       }
@@ -140,8 +159,8 @@
     async function loadMatchGame() {
       const response = await fetch('/api/question/match');
       const data = await response.json();
-      document.getElementById('modeLabel').textContent = 'Italian ↔ Dutch · Match Pairs';
-      document.getElementById('prompt').textContent = 'Match each Italian word with the correct Dutch translation.';
+      document.getElementById('modeLabel').textContent = 'Italiaans ↔ Nederlands · Match Pairs';
+      document.getElementById('prompt').textContent = 'Koppel elk Italiaans woord aan de juiste Nederlandse vertaling.';
 
       const area = document.getElementById('matchArea');
       area.innerHTML = '';
@@ -155,7 +174,7 @@
         const select = document.createElement('select');
         const placeholder = document.createElement('option');
         placeholder.value = '';
-        placeholder.textContent = 'Choose translation';
+        placeholder.textContent = 'Kies vertaling';
         select.appendChild(placeholder);
 
         data.dutch.forEach((d) => {
@@ -171,7 +190,8 @@
       });
 
       const checkBtn = document.createElement('button');
-      checkBtn.textContent = 'Check matches';
+      checkBtn.textContent = 'Controleer koppelingen';
+      checkBtn.className = 'secondary';
       checkBtn.addEventListener('click', () => {
         const map = Object.fromEntries(data.pairs.map((p) => [p.italian, p.dutch]));
         const rows = area.querySelectorAll('.match-row');
@@ -179,9 +199,11 @@
         rows.forEach((row) => {
           const it = row.querySelector('span').textContent;
           const selected = row.querySelector('select').value;
-          if (selected === map[it]) correct += 1;
+          if (selected === map[it]) {
+            correct += 1;
+          }
         });
-        document.getElementById('feedback').textContent = `You got ${correct}/${rows.length} correct.`;
+        document.getElementById('feedback').textContent = `Je hebt ${correct}/${rows.length} goed.`;
       });
       area.appendChild(checkBtn);
       document.getElementById('matchPanel').classList.remove('hidden');
@@ -190,27 +212,19 @@
     async function loadMode() {
       hidePanels();
       const mode = getMode();
-      if (mode === 'typing') return loadTypingQuestion();
-      if (mode === 'flashcards') return loadFlashcard();
-      if (mode === 'multiple_choice') return loadMultipleChoice();
+      if (mode === 'typing') {
+        return loadTypingQuestion();
+      }
+      if (mode === 'flashcards') {
+        return loadFlashcard();
+      }
+      if (mode === 'multiple_choice') {
+        return loadMultipleChoice();
+      }
       return loadMatchGame();
     }
 
     async function checkTypingAnswer() {
-    async function loadQuestion() {
-      const direction = document.getElementById('direction').value;
-      const response = await fetch(`/api/question?direction=${direction}`);
-      const data = await response.json();
-
-      currentAnswer = data.answer;
-      document.getElementById('mode').textContent = data.label;
-      document.getElementById('prompt').textContent = data.prompt;
-      document.getElementById('feedback').textContent = '';
-      document.getElementById('answer').value = '';
-      document.getElementById('answer').focus();
-    }
-
-    async function checkAnswer() {
       const given = document.getElementById('answer').value;
       const response = await fetch('/api/check', {
         method: 'POST',
@@ -221,17 +235,83 @@
       const data = await response.json();
       document.getElementById('feedback').textContent = data.correct
         ? '✅ Correct!'
-        : `❌ Try again. Correct answer: ${currentAnswer}`;
+        : `❌ Niet juist. Correct antwoord: ${currentAnswer}`;
+    }
+
+    function renderReadingQuestions(questions) {
+      const container = document.getElementById('readingQuestions');
+      container.innerHTML = '';
+
+      questions.forEach((item, index) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'reading-question';
+
+        const q = document.createElement('p');
+        q.textContent = `${index + 1}. ${item.question}`;
+        wrap.appendChild(q);
+
+        const options = document.createElement('div');
+        options.className = 'reading-options';
+
+        item.options.forEach((option) => {
+          const label = document.createElement('label');
+          const input = document.createElement('input');
+          input.type = 'radio';
+          input.name = `reading-q-${index}`;
+          input.value = option;
+          label.appendChild(input);
+          label.append(` ${option}`);
+          options.appendChild(label);
+        });
+
+        wrap.appendChild(options);
+        container.appendChild(wrap);
+      });
+    }
+
+    async function loadReadingExam() {
+      const response = await fetch('/api/reading');
+      const data = await response.json();
+
+      currentReading = data;
+      document.getElementById('readingLevel').textContent = `Niveau: ${data.level}`;
+      document.getElementById('readingTitle').textContent = data.title;
+      document.getElementById('readingText').textContent = data.text;
+      document.getElementById('readingFeedback').textContent = '';
+      renderReadingQuestions(data.questions || []);
+    }
+
+    function checkReadingExam() {
+      if (!currentReading) {
+        document.getElementById('readingFeedback').textContent = 'Laad eerst een leesexamen.';
+        return;
+      }
+
+      let correct = 0;
+      let answered = 0;
+
+      (currentReading.questions || []).forEach((question, index) => {
+        const selected = document.querySelector(`input[name="reading-q-${index}"]:checked`);
+        if (!selected) {
+          return;
+        }
+        answered += 1;
+        if (selected.value === question.answer) {
+          correct += 1;
+        }
+      });
+
+      document.getElementById('readingFeedback').textContent = `Score: ${correct}/${currentReading.questions.length} goed (${answered} beantwoord).`;
     }
 
     document.getElementById('next').addEventListener('click', loadMode);
     document.getElementById('check').addEventListener('click', checkTypingAnswer);
     document.getElementById('reveal').addEventListener('click', () => {
-      document.getElementById('flashAnswer').textContent = `Answer: ${currentAnswer}`;
+      document.getElementById('flashAnswer').textContent = `Antwoord: ${currentAnswer}`;
     });
     document.getElementById('mode').addEventListener('change', loadMode);
-    document.getElementById('next').addEventListener('click', loadQuestion);
-    document.getElementById('check').addEventListener('click', checkAnswer);
+    document.getElementById('newReading').addEventListener('click', loadReadingExam);
+    document.getElementById('checkReading').addEventListener('click', checkReadingExam);
   </script>
 </body>
 </html>

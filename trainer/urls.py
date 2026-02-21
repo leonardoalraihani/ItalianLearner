@@ -6,5 +6,6 @@ urlpatterns = [
     path("api/question", views.question, name="question"),
     path("api/question/mc", views.multiple_choice_question, name="question_mc"),
     path("api/question/match", views.match_pairs, name="question_match"),
+    path("api/reading", views.reading_exam, name="reading_exam"),
     path("api/check", views.check_answer, name="check"),
 ]
