@@ -13,6 +13,49 @@
     <p class="subtitle">Practice with a starter pool of {{ total_words }} words.</p>
 
     <section class="card">
+      <div class="row">
+        <div>
+          <label for="mode">Learning game</label>
+          <select id="mode">
+            <option value="flashcards">1) Flashcards</option>
+            <option value="typing">2) Typing Challenge</option>
+            <option value="multiple_choice">3) Multiple Choice</option>
+            <option value="match">4) Match Pairs</option>
+          </select>
+        </div>
+        <div>
+          <label for="direction">Practice direction</label>
+          <select id="direction">
+            <option value="it_to_nl">Italian → Dutch</option>
+            <option value="nl_to_it">Dutch → Italian</option>
+          </select>
+        </div>
+      </div>
+
+      <p id="modeLabel"></p>
+      <h2 id="prompt">Choose a game and click "Start / Next"</h2>
+
+      <div id="typingPanel" class="panel hidden">
+        <input id="answer" type="text" placeholder="Type your translation">
+        <button id="check">Check</button>
+      </div>
+
+      <div id="flashcardPanel" class="panel hidden">
+        <button id="reveal">Reveal answer</button>
+        <p id="flashAnswer"></p>
+      </div>
+
+      <div id="multipleChoicePanel" class="panel hidden">
+        <div id="options"></div>
+      </div>
+
+      <div id="matchPanel" class="panel hidden">
+        <p>Select matching Dutch translation for each Italian word.</p>
+        <div id="matchArea"></div>
+      </div>
+
+      <div class="actions">
+        <button id="next">Start / Next</button>
       <label for="direction">Practice direction</label>
       <select id="direction">
         <option value="it_to_nl">Italian → Dutch</option>
@@ -35,6 +78,125 @@
   <script>
     let currentAnswer = '';
 
+    function hidePanels() {
+      for (const id of ['typingPanel', 'flashcardPanel', 'multipleChoicePanel', 'matchPanel']) {
+        document.getElementById(id).classList.add('hidden');
+      }
+      document.getElementById('feedback').textContent = '';
+    }
+
+    function getMode() {
+      return document.getElementById('mode').value;
+    }
+
+    async function loadTypingQuestion() {
+      const direction = document.getElementById('direction').value;
+      const response = await fetch(`/api/question?direction=${direction}`);
+      const data = await response.json();
+      currentAnswer = data.answer;
+      document.getElementById('modeLabel').textContent = `${data.label} · Typing Challenge`;
+      document.getElementById('prompt').textContent = data.prompt;
+      document.getElementById('answer').value = '';
+      document.getElementById('typingPanel').classList.remove('hidden');
+      document.getElementById('answer').focus();
+    }
+
+    async function loadFlashcard() {
+      const direction = document.getElementById('direction').value;
+      const response = await fetch(`/api/question?direction=${direction}`);
+      const data = await response.json();
+      currentAnswer = data.answer;
+      document.getElementById('modeLabel').textContent = `${data.label} · Flashcards`;
+      document.getElementById('prompt').textContent = data.prompt;
+      document.getElementById('flashAnswer').textContent = '';
+      document.getElementById('flashcardPanel').classList.remove('hidden');
+    }
+
+    async function loadMultipleChoice() {
+      const direction = document.getElementById('direction').value;
+      const response = await fetch(`/api/question/mc?direction=${direction}`);
+      const data = await response.json();
+      currentAnswer = data.answer;
+      document.getElementById('modeLabel').textContent = `${data.label} · Multiple Choice`;
+      document.getElementById('prompt').textContent = data.prompt;
+
+      const options = document.getElementById('options');
+      options.innerHTML = '';
+      for (const option of data.options) {
+        const btn = document.createElement('button');
+        btn.textContent = option;
+        btn.className = 'option-btn';
+        btn.addEventListener('click', () => {
+          const correct = option.trim().toLowerCase() === currentAnswer.trim().toLowerCase();
+          document.getElementById('feedback').textContent = correct
+            ? '✅ Correct!'
+            : `❌ Correct answer: ${currentAnswer}`;
+        });
+        options.appendChild(btn);
+      }
+      document.getElementById('multipleChoicePanel').classList.remove('hidden');
+    }
+
+    async function loadMatchGame() {
+      const response = await fetch('/api/question/match');
+      const data = await response.json();
+      document.getElementById('modeLabel').textContent = 'Italian ↔ Dutch · Match Pairs';
+      document.getElementById('prompt').textContent = 'Match each Italian word with the correct Dutch translation.';
+
+      const area = document.getElementById('matchArea');
+      area.innerHTML = '';
+      data.italian.forEach((word) => {
+        const row = document.createElement('div');
+        row.className = 'match-row';
+
+        const label = document.createElement('span');
+        label.textContent = word;
+
+        const select = document.createElement('select');
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Choose translation';
+        select.appendChild(placeholder);
+
+        data.dutch.forEach((d) => {
+          const o = document.createElement('option');
+          o.value = d;
+          o.textContent = d;
+          select.appendChild(o);
+        });
+
+        row.appendChild(label);
+        row.appendChild(select);
+        area.appendChild(row);
+      });
+
+      const checkBtn = document.createElement('button');
+      checkBtn.textContent = 'Check matches';
+      checkBtn.addEventListener('click', () => {
+        const map = Object.fromEntries(data.pairs.map((p) => [p.italian, p.dutch]));
+        const rows = area.querySelectorAll('.match-row');
+        let correct = 0;
+        rows.forEach((row) => {
+          const it = row.querySelector('span').textContent;
+          const selected = row.querySelector('select').value;
+          if (selected === map[it]) correct += 1;
+        });
+        document.getElementById('feedback').textContent = `You got ${correct}/${rows.length} correct.`;
+      });
+      area.appendChild(checkBtn);
+      document.getElementById('matchPanel').classList.remove('hidden');
+    }
+
+    async function loadMode() {
+      hidePanels();
+      const mode = getMode();
+      if (mode === 'typing') return loadTypingQuestion();
+      if (mode === 'flashcards') return loadFlashcard();
+      if (mode === 'multiple_choice') return loadMultipleChoice();
+      return loadMatchGame();
+    }
+
+    async function checkTypingAnswer() {
     async function loadQuestion() {
       const direction = document.getElementById('direction').value;
       const response = await fetch(`/api/question?direction=${direction}`);
@@ -62,6 +224,12 @@
         : `❌ Try again. Correct answer: ${currentAnswer}`;
     }
 
+    document.getElementById('next').addEventListener('click', loadMode);
+    document.getElementById('check').addEventListener('click', checkTypingAnswer);
+    document.getElementById('reveal').addEventListener('click', () => {
+      document.getElementById('flashAnswer').textContent = `Answer: ${currentAnswer}`;
+    });
+    document.getElementById('mode').addEventListener('change', loadMode);
     document.getElementById('next').addEventListener('click', loadQuestion);
     document.getElementById('check').addEventListener('click', checkAnswer);
   </script>

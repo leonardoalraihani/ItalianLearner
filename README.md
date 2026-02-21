@@ -3,6 +3,7 @@
 A lightweight Django web app to practice Italian B1 vocabulary with Dutch translations.
 
 ## Features
+- 4 learning games: Flashcards, Typing Challenge, Multiple Choice, and Match Pairs
 - Italian → Dutch and Dutch → Italian practice
 - Instant answer checking
 - Starter pool of 500 entries built from your provided words
@@ -43,4 +44,6 @@ CMD ["gunicorn", "italian_b1_project.wsgi:application", "--bind", "0.0.0.0:8000"
 
 ## API
 - `GET /api/question?direction=it_to_nl|nl_to_it`
+- `GET /api/question/mc?direction=it_to_nl|nl_to_it`
+- `GET /api/question/match`
 - `POST /api/check` with JSON `{ "given": "...", "expected": "..." }`

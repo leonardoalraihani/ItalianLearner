@@ -6,6 +6,7 @@ body {
 }
 
 .container {
+  max-width: 820px;
   max-width: 760px;
   margin: 3rem auto;
   padding: 0 1rem;
@@ -22,6 +23,12 @@ body {
   padding: 1.5rem;
 }
 
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
 input, select, button {
   border-radius: 8px;
   border: 1px solid #cbd5e1;
@@ -29,6 +36,9 @@ input, select, button {
   padding: 0.65rem;
 }
 
+input { width: 100%; box-sizing: border-box; }
+
+.actions { margin-top: 0.8rem; }
 input {
   width: 100%;
   margin-top: 0.75rem;
@@ -48,6 +58,16 @@ button {
   color: white;
 }
 
+button:hover { background: #1d4ed8; }
+
+.panel { margin-top: 1rem; }
+.hidden { display: none; }
+.option-btn { margin: 0.2rem 0.4rem 0.2rem 0; }
+.match-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
 button:hover {
   background: #1d4ed8;
 }
