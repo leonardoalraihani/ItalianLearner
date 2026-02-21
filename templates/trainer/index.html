@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Italian B1 Trainer</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'trainer/style.css' %}">
+</head>
+<body>
+  <main class="container">
+    <h1>Italian B1 Vocabulary Trainer (Django)</h1>
+    <p class="subtitle">Practice with a starter pool of {{ total_words }} words.</p>
+
+    <section class="card">
+      <label for="direction">Practice direction</label>
+      <select id="direction">
+        <option value="it_to_nl">Italian → Dutch</option>
+        <option value="nl_to_it">Dutch → Italian</option>
+      </select>
+
+      <p id="mode"></p>
+      <h2 id="prompt">Click "New Question" to begin</h2>
+      <input id="answer" type="text" placeholder="Type your translation">
+
+      <div class="actions">
+        <button id="check">Check</button>
+        <button id="next">New Question</button>
+      </div>
+
+      <p id="feedback"></p>
+    </section>
+  </main>
+
+  <script>
+    let currentAnswer = '';
+
+    async function loadQuestion() {
+      const direction = document.getElementById('direction').value;
+      const response = await fetch(`/api/question?direction=${direction}`);
+      const data = await response.json();
+
+      currentAnswer = data.answer;
+      document.getElementById('mode').textContent = data.label;
+      document.getElementById('prompt').textContent = data.prompt;
+      document.getElementById('feedback').textContent = '';
+      document.getElementById('answer').value = '';
+      document.getElementById('answer').focus();
+    }
+
+    async function checkAnswer() {
+      const given = document.getElementById('answer').value;
+      const response = await fetch('/api/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ given, expected: currentAnswer })
+      });
+
+      const data = await response.json();
+      document.getElementById('feedback').textContent = data.correct
+        ? '✅ Correct!'
+        : `❌ Try again. Correct answer: ${currentAnswer}`;
+    }
+
+    document.getElementById('next').addEventListener('click', loadQuestion);
+    document.getElementById('check').addEventListener('click', checkAnswer);
+  </script>
+</body>
+</html>
