@@ -349,6 +349,33 @@ button.secondary:hover {
   gap: 0.35rem;
 }
 
+.grammar-options {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.8rem;
+}
+
+.grammar-option {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 400;
+  padding: 0.35rem 0.5rem;
+  border-radius: 10px;
+}
+
+.grammar-option.correct-answer {
+  background-color: rgba(22, 163, 74, 0.18);
+  border: 2px solid var(--success);
+  color: #166534;
+  font-weight: 600;
+}
+
+.grammar-option.incorrect-answer {
+  background-color: rgba(220, 38, 38, 0.16);
+  border: 2px solid var(--danger);
+  color: #991b1b;
+}
+
 .reading-options label {
   margin: 0;
   color: #0f172a;
