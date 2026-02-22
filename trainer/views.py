@@ -1,46 +1,65 @@
 import json
 import random
-from pathlib import Path
 
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
+from .models import VocabularyPair, ReadingStory, GrammarExercise
 
-VOCAB_FILE = Path(__file__).with_name("vocab_data.txt")
-READING_FILE = Path(__file__).with_name("reading_stories.json")
-
-
-def _load_vocab(file_path):
-    items = []
-    for raw_line in file_path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-
-        separator = " – " if " – " in line else " - "
-        if separator not in line:
-            continue
-
-        italian, dutch = (part.strip() for part in line.split(separator, maxsplit=1))
-        if italian and dutch:
-            items.append({"italian": italian, "dutch": dutch})
-    return items
+# Cache to avoid repeated database queries
+_VOCAB_CACHE = None
+_READING_STORIES_CACHE = None
+_GRAMMAR_EXERCISES_CACHE = None
+_UNIQUE_VOCAB_CACHE = None
 
 
-VOCAB = _load_vocab(VOCAB_FILE)
+def _get_vocab():
+    """Get vocabulary from database"""
+    global _VOCAB_CACHE
+    
+    if _VOCAB_CACHE is not None:
+        return _VOCAB_CACHE
+    
+    _VOCAB_CACHE = list(VocabularyPair.objects.all().values('italian', 'dutch'))
+    return _VOCAB_CACHE
 
 
-def _load_reading_stories(file_path):
-    try:
-        data = json.loads(file_path.read_text(encoding="utf-8"))
-        if isinstance(data, list):
-            return data
-    except (FileNotFoundError, json.JSONDecodeError):
-        pass
-    return []
+def _get_reading_stories():
+    """Get reading stories from database"""
+    global _READING_STORIES_CACHE
+    
+    if _READING_STORIES_CACHE is not None:
+        return _READING_STORIES_CACHE
+    
+    stories_from_db = list(ReadingStory.objects.prefetch_related('questions').all())
+    result = []
+    for story in stories_from_db:
+        questions = []
+        for q in story.questions.all():
+            questions.append({
+                "question": q.question,
+                "options": q.options,
+                "answer": q.answer,
+            })
+        result.append({
+            "title": story.title,
+            "level": story.level,
+            "text": story.text,
+            "questions": questions,
+        })
+    _READING_STORIES_CACHE = result
+    return result
 
 
-READING_STORIES = _load_reading_stories(READING_FILE)
+def _get_grammar_exercises():
+    """Get grammar exercises from database"""
+    global _GRAMMAR_EXERCISES_CACHE
+    
+    if _GRAMMAR_EXERCISES_CACHE is not None:
+        return _GRAMMAR_EXERCISES_CACHE
+    
+    _GRAMMAR_EXERCISES_CACHE = list(GrammarExercise.objects.all().values('prompt', 'options', 'answer', 'verb', 'tense'))
+    return _GRAMMAR_EXERCISES_CACHE
 
 
 def _unique_vocab(items):
@@ -55,163 +74,28 @@ def _unique_vocab(items):
     return unique_items
 
 
-UNIQUE_VOCAB = _unique_vocab(VOCAB)
+def get_unique_vocab():
+    global _UNIQUE_VOCAB_CACHE
+    if _UNIQUE_VOCAB_CACHE is not None:
+        return _UNIQUE_VOCAB_CACHE
+    _UNIQUE_VOCAB_CACHE = _unique_vocab(_get_vocab())
+    return _UNIQUE_VOCAB_CACHE
+
+
 _LAST_PROMPTS = {}
 _LAST_READING_INDEX = None
 _LAST_GRAMMAR_INDEX = None
-
-GRAMMAR_EXERCISES = [
-    {
-        "prompt": "Completa: Dopo la riunione, loro ____ di cambiare piano.",
-        "options": ["hanno deciso", "decidono", "decidevano", "decideranno"],
-        "answer": "hanno deciso",
-        "verb": "decidere",
-        "tense": "passato prossimo",
-    },
-    {
-        "prompt": "Completa: Tu ____ la soluzione piu semplice.",
-        "options": ["scegli", "sceglie", "sceglierai", "hai scelto"],
-        "answer": "scegli",
-        "verb": "scegliere",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: Ieri noi ____ a finire in tempo.",
-        "options": ["siamo riusciti", "riusciamo", "riuscivamo", "riusciremo"],
-        "answer": "siamo riusciti",
-        "verb": "riuscire",
-        "tense": "passato prossimo",
-    },
-    {
-        "prompt": "Completa: Il docente ____ di usare il dizionario.",
-        "options": ["permette", "permetteva", "ha permesso", "permettera"],
-        "answer": "permette",
-        "verb": "permettere",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: L'azienda ____ i prezzi stabili.",
-        "options": ["mantiene", "manteneva", "ha mantenuto", "manterra"],
-        "answer": "mantiene",
-        "verb": "mantenere",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: Negli ultimi mesi, lui ____ molto.",
-        "options": ["e migliorato", "migliora", "migliorava", "migliorera"],
-        "answer": "e migliorato",
-        "verb": "migliorare",
-        "tense": "passato prossimo",
-    },
-    {
-        "prompt": "Completa: Domani noi ____ l'obiettivo.",
-        "options": ["raggiungeremo", "raggiungiamo", "abbiamo raggiunto", "raggiungevamo"],
-        "answer": "raggiungeremo",
-        "verb": "raggiungere",
-        "tense": "futuro semplice",
-    },
-    {
-        "prompt": "Completa: Tutto ____ dal tempo.",
-        "options": ["dipende", "dipendeva", "e dipeso", "dipendera"],
-        "answer": "dipende",
-        "verb": "dipendere",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: Loro ____ una nuova idea.",
-        "options": ["hanno proposto", "propongono", "proponevano", "proporranno"],
-        "answer": "hanno proposto",
-        "verb": "proporre",
-        "tense": "passato prossimo",
-    },
-    {
-        "prompt": "Completa: Finalmente abbiamo ____ il problema.",
-        "options": ["risolto", "risolviamo", "risolvevamo", "risolveremo"],
-        "answer": "risolto",
-        "verb": "risolvere",
-        "tense": "passato prossimo",
-    },
-    {
-        "prompt": "Completa: Io ____ di fare rumore.",
-        "options": ["evito", "evitavo", "ho evitato", "evitero"],
-        "answer": "evito",
-        "verb": "evitare",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: Ti ____ di chiudere la porta?",
-        "options": ["ricordi", "ricordavi", "ti sei ricordato", "ricorderai"],
-        "answer": "ricordi",
-        "verb": "ricordarsi",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: L'ufficio ____ un corso.",
-        "options": ["organizza", "organizzava", "ha organizzato", "organizzera"],
-        "answer": "organizza",
-        "verb": "organizzare",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: Noi ____ il volo ieri.",
-        "options": ["abbiamo prenotato", "prenotiamo", "prenotavamo", "prenoteremo"],
-        "answer": "abbiamo prenotato",
-        "verb": "prenotare",
-        "tense": "passato prossimo",
-    },
-    {
-        "prompt": "Completa: Lei ____ alla conferenza domani.",
-        "options": ["partecipera", "partecipa", "ha partecipato", "partecipava"],
-        "answer": "partecipera",
-        "verb": "partecipare",
-        "tense": "futuro semplice",
-    },
-    {
-        "prompt": "Completa: Questa scelta ____ i costi.",
-        "options": ["riduce", "riduceva", "ha ridotto", "ridurra"],
-        "answer": "riduce",
-        "verb": "ridurre",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: Domani noi ____ il progetto.",
-        "options": ["svilupperemo", "sviluppiamo", "abbiamo sviluppato", "sviluppavamo"],
-        "answer": "svilupperemo",
-        "verb": "sviluppare",
-        "tense": "futuro semplice",
-    },
-    {
-        "prompt": "Completa: Lui ____ la proposta senza esitazioni.",
-        "options": ["ha accettato", "accetta", "accettava", "accettera"],
-        "answer": "ha accettato",
-        "verb": "accettare",
-        "tense": "passato prossimo",
-    },
-    {
-        "prompt": "Completa: Noi ____ i cambiamenti necessari.",
-        "options": ["affrontiamo", "affrontavamo", "abbiamo affrontato", "affronteremo"],
-        "answer": "affrontiamo",
-        "verb": "affrontare",
-        "tense": "presente",
-    },
-    {
-        "prompt": "Completa: Loro ____ i documenti richiesti.",
-        "options": ["hanno consegnato", "consegnano", "consegnavano", "consegneranno"],
-        "answer": "hanno consegnato",
-        "verb": "consegnare",
-        "tense": "passato prossimo",
-    },
-]
 
 
 def _random_prompt_item(mode, direction):
     key = f"{mode}:{direction}"
     previous = _LAST_PROMPTS.get(key)
-    if len(UNIQUE_VOCAB) <= 1:
-        item = UNIQUE_VOCAB[0]
+    unique = get_unique_vocab()
+    if len(unique) <= 1:
+        item = unique[0] if unique else {}
     else:
         while True:
-            item = random.choice(UNIQUE_VOCAB)
+            item = random.choice(unique)
             if previous is None or item != previous:
                 break
     _LAST_PROMPTS[key] = item
@@ -223,9 +107,9 @@ def index(request):
         request,
         "trainer/index.html",
         {
-            "total_words": len(UNIQUE_VOCAB),
-            "total_entries": len(VOCAB),
-            "reading_exams_count": len(READING_STORIES),
+            "total_words": len(get_unique_vocab()),
+            "total_entries": len(_get_vocab()),
+            "reading_exams_count": len(_get_reading_stories()),
         },
     )
 
@@ -259,10 +143,11 @@ def multiple_choice_question(request):
     prompt_data = _build_prompt(item, direction)
 
     answer_key = "italian" if direction == "nl_to_it" else "dutch"
+    unique_vocab = get_unique_vocab()
     pool = list(
         {
             entry[answer_key]
-            for entry in UNIQUE_VOCAB
+            for entry in unique_vocab
             if entry[answer_key] != prompt_data["answer"]
         }
     )
@@ -281,8 +166,9 @@ def multiple_choice_question(request):
 
 
 def match_pairs(request):
-    sample_size = min(5, len(UNIQUE_VOCAB))
-    pairs = random.sample(UNIQUE_VOCAB, sample_size)
+    unique_vocab = get_unique_vocab()
+    sample_size = min(5, len(unique_vocab))
+    pairs = random.sample(unique_vocab, sample_size)
     italian_words = [p["italian"] for p in pairs]
     dutch_words = [p["dutch"] for p in pairs]
     random.shuffle(dutch_words)
@@ -292,19 +178,20 @@ def match_pairs(request):
 def reading_exam(request):
     global _LAST_READING_INDEX
 
-    if not READING_STORIES:
+    reading_stories = _get_reading_stories()
+    if not reading_stories:
         return JsonResponse({"detail": "No reading stories available"}, status=503)
 
-    if len(READING_STORIES) == 1:
+    if len(reading_stories) == 1:
         index = 0
     else:
         while True:
-            index = random.randrange(len(READING_STORIES))
+            index = random.randrange(len(reading_stories))
             if index != _LAST_READING_INDEX:
                 break
 
     _LAST_READING_INDEX = index
-    story = READING_STORIES[index]
+    story = reading_stories[index]
 
     questions = []
     for question in story.get("questions", []):
@@ -331,19 +218,20 @@ def reading_exam(request):
 def grammar_exercise(request):
     global _LAST_GRAMMAR_INDEX
 
-    if not GRAMMAR_EXERCISES:
+    grammar_exercises = _get_grammar_exercises()
+    if not grammar_exercises:
         return JsonResponse({"detail": "No grammar exercises available"}, status=503)
 
-    if len(GRAMMAR_EXERCISES) == 1:
+    if len(grammar_exercises) == 1:
         index = 0
     else:
         while True:
-            index = random.randrange(len(GRAMMAR_EXERCISES))
+            index = random.randrange(len(grammar_exercises))
             if index != _LAST_GRAMMAR_INDEX:
                 break
 
     _LAST_GRAMMAR_INDEX = index
-    item = GRAMMAR_EXERCISES[index]
+    item = grammar_exercises[index]
     return JsonResponse(item)
 
 
@@ -360,3 +248,38 @@ def check_answer(request):
     expected = (body.get("expected") or "").strip().casefold()
     given = (body.get("given") or "").strip().casefold()
     return JsonResponse({"correct": expected == given})
+
+def pronounce(request):
+    """Generate pronunciation audio using Google Text-to-Speech"""
+    from django.http import FileResponse
+    import io
+    
+    try:
+        from gtts import gTTS
+    except ImportError:
+        return JsonResponse({"error": "gTTS library not installed"}, status=500)
+    
+    text = request.GET.get('text', '').strip()
+    language = request.GET.get('lang', 'it').strip()
+    
+    if not text:
+        return JsonResponse({"error": "No text provided"}, status=400)
+    
+    # Map language codes
+    lang_map = {
+        'it': 'it',      # Italian
+        'nl': 'nl',      # Dutch
+        'italian': 'it',
+        'dutch': 'nl'
+    }
+    
+    lang_code = lang_map.get(language, 'it')
+    
+    try:
+        tts = gTTS(text=text, lang=lang_code, slow=True)
+        fp = io.BytesIO()
+        tts.write_to_fp(fp)
+        fp.seek(0)
+        return FileResponse(fp, content_type='audio/mpeg', as_attachment=False)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)

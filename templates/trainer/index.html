@@ -27,22 +27,40 @@
 
     <section id="vocab" class="card">
       <h2>Woordtrainer</h2>
-      <div class="row">
-        <div>
-          <label for="mode">Leerstand</label>
-          <select id="mode">
-            <option value="flashcards">1) Flashcards</option>
-            <option value="typing">2) Typing Challenge</option>
-            <option value="multiple_choice">3) Multiple Choice</option>
-            <option value="match">4) Match Pairs</option>
-          </select>
+      <div class="selector-group">
+        <div class="selector-card">
+          <label>Leerstand</label>
+          <div class="button-group mode-buttons">
+            <button type="button" class="btn-toggle active" data-mode="flashcards" title="Flashcards">
+              <span class="btn-icon">🎴</span>
+              <span class="btn-label">Flashcards</span>
+            </button>
+            <button type="button" class="btn-toggle" data-mode="typing" title="Typing Challenge">
+              <span class="btn-icon">⌨️</span>
+              <span class="btn-label">Typing</span>
+            </button>
+            <button type="button" class="btn-toggle" data-mode="multiple_choice" title="Multiple Choice">
+              <span class="btn-icon">✓</span>
+              <span class="btn-label">MC</span>
+            </button>
+            <button type="button" class="btn-toggle" data-mode="match" title="Match Pairs">
+              <span class="btn-icon">🔗</span>
+              <span class="btn-label">Match</span>
+            </button>
+          </div>
         </div>
-        <div>
-          <label for="direction">Richting</label>
-          <select id="direction">
-            <option value="it_to_nl">Italiaans → Nederlands</option>
-            <option value="nl_to_it">Nederlands → Italiaans</option>
-          </select>
+        <div class="selector-card">
+          <label>Richting</label>
+          <div class="button-group direction-buttons">
+            <button type="button" class="btn-toggle active" data-direction="it_to_nl" title="Italiaans naar Nederlands">
+              <span class="btn-icon">🇮🇹</span>
+              <span class="btn-label">IT → NL</span>
+            </button>
+            <button type="button" class="btn-toggle" data-direction="nl_to_it" title="Nederlands naar Italiaans">
+              <span class="btn-icon">🇳🇱</span>
+              <span class="btn-label">NL → IT</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -55,8 +73,14 @@
       </div>
 
       <div id="flashcardPanel" class="panel hidden">
-        <button id="reveal" class="secondary">Toon antwoord</button>
+        <div class="flashcard-controls">
+          <button id="reveal" class="secondary">Toon antwoord</button>
+          <button id="speakPrompt" class="voice-btn" title="Hoor het woord">🔊</button>
+        </div>
         <p id="flashAnswer"></p>
+        <div id="answerVoiceControls" class="hidden">
+          <button id="speakAnswer" class="voice-btn" title="Hoor het antwoord">🔊</button>
+        </div>
       </div>
 
       <div id="multipleChoicePanel" class="panel hidden">
@@ -113,6 +137,43 @@
     let currentAnswer = '';
     let currentReading = null;
     let currentGrammar = null;
+    let currentPromptWord = '';
+    let currentPromptLang = '';
+    let isPlaying = false;
+
+    async function speak(text, language = 'it') {
+      if (isPlaying || !text) return;
+      
+      try {
+        isPlaying = true;
+        const btn = event?.target;
+        if (btn) btn.classList.add('speaking');
+        
+        const response = await fetch(`/api/pronounce?text=${encodeURIComponent(text)}&lang=${language}`);
+        if (!response.ok) throw new Error('Audio fetch failed');
+        
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+        const audio = new Audio(audioUrl);
+        
+        audio.onended = () => {
+          if (btn) btn.classList.remove('speaking');
+          isPlaying = false;
+          URL.revokeObjectURL(audioUrl);
+        };
+        
+        audio.onerror = () => {
+          if (btn) btn.classList.remove('speaking');
+          isPlaying = false;
+        };
+        
+        await audio.play();
+      } catch (error) {
+        console.error('Speech error:', error);
+        if (event?.target) event.target.classList.remove('speaking');
+        isPlaying = false;
+      }
+    }
 
     function hidePanels() {
       for (const id of ['typingPanel', 'flashcardPanel', 'multipleChoicePanel', 'matchPanel']) {
@@ -122,11 +183,15 @@
     }
 
     function getMode() {
-      return document.getElementById('mode').value;
+      return document.querySelector('.mode-buttons .btn-toggle.active').dataset.mode;
+    }
+
+    function getDirection() {
+      return document.querySelector('.direction-buttons .btn-toggle.active').dataset.direction;
     }
 
     async function loadTypingQuestion() {
-      const direction = document.getElementById('direction').value;
+      const direction = getDirection();
       const response = await fetch(`/api/question?direction=${direction}`);
       const data = await response.json();
       currentAnswer = data.answer;
@@ -138,18 +203,24 @@
     }
 
     async function loadFlashcard() {
-      const direction = document.getElementById('direction').value;
+      const direction = getDirection();
       const response = await fetch(`/api/question?direction=${direction}`);
       const data = await response.json();
       currentAnswer = data.answer;
+      
+      // Store prompt word and determine language
+      currentPromptWord = data.prompt;
+      currentPromptLang = (direction === 'it_to_nl') ? 'it' : 'nl';
+      
       document.getElementById('modeLabel').textContent = `${data.label} · Flashcards`;
       document.getElementById('prompt').textContent = data.prompt;
       document.getElementById('flashAnswer').textContent = '';
+      document.getElementById('answerVoiceControls').classList.add('hidden');
       document.getElementById('flashcardPanel').classList.remove('hidden');
     }
 
     async function loadMultipleChoice() {
-      const direction = document.getElementById('direction').value;
+      const direction = getDirection();
       const response = await fetch(`/api/question/mc?direction=${direction}`);
       const data = await response.json();
       currentAnswer = data.answer;
@@ -510,12 +581,38 @@
       }
     }
 
+    // Mode button listeners
+    document.querySelectorAll('.mode-buttons .btn-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-buttons .btn-toggle').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadMode();
+      });
+    });
+
+    // Direction button listeners
+    document.querySelectorAll('.direction-buttons .btn-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.direction-buttons .btn-toggle').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadMode();
+      });
+    });
+
     document.getElementById('next').addEventListener('click', loadMode);
     document.getElementById('check').addEventListener('click', checkTypingAnswer);
     document.getElementById('reveal').addEventListener('click', () => {
+      const answerLang = (currentPromptLang === 'it') ? 'nl' : 'it';
       document.getElementById('flashAnswer').textContent = `Antwoord: ${currentAnswer}`;
+      document.getElementById('answerVoiceControls').classList.remove('hidden');
     });
-    document.getElementById('mode').addEventListener('change', loadMode);
+    document.getElementById('speakPrompt').addEventListener('click', () => {
+      speak(currentPromptWord, currentPromptLang);
+    });
+    document.getElementById('speakAnswer').addEventListener('click', () => {
+      const answerLang = (currentPromptLang === 'it') ? 'nl' : 'it';
+      speak(currentAnswer, answerLang);
+    });
     document.getElementById('newReading').addEventListener('click', loadReadingExam);
     document.getElementById('checkReading').addEventListener('click', checkReadingExam);
     document.getElementById('newGrammar').addEventListener('click', loadGrammarExercise);
