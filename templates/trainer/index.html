@@ -43,6 +43,10 @@
               <span class="btn-icon">✓</span>
               <span class="btn-label">MC</span>
             </button>
+            <button type="button" class="btn-toggle" data-mode="listening" title="Listening Challenge">
+              <span class="btn-icon">🎧</span>
+              <span class="btn-label">Listening</span>
+            </button>
             <button type="button" class="btn-toggle" data-mode="match" title="Match Pairs">
               <span class="btn-icon">🔗</span>
               <span class="btn-label">Match</span>
@@ -92,6 +96,14 @@
         <div id="matchArea"></div>
       </div>
 
+      <div id="listeningPanel" class="panel hidden">
+        <p id="listeningPrompt">Luister naar het woord en selecteer de juiste vertaling.</p>
+        <div class="listening-controls">
+          <button id="playAudio" class="btn-primary">🔊 Herhaal</button>
+        </div>
+        <div id="listeningOptions"></div>
+      </div>
+
       <div class="actions">
         <button id="next">Start / Volgende</button>
       </div>
@@ -139,6 +151,8 @@
     let currentGrammar = null;
     let currentPromptWord = '';
     let currentPromptLang = '';
+    let currentListeningText = '';
+    let currentListeningLang = '';
     let isPlaying = false;
 
     async function speak(text, language = 'it', evt = null) {
@@ -176,7 +190,7 @@
     }
 
     function hidePanels() {
-      for (const id of ['typingPanel', 'flashcardPanel', 'multipleChoicePanel', 'matchPanel']) {
+      for (const id of ['typingPanel', 'flashcardPanel', 'multipleChoicePanel', 'matchPanel', 'listeningPanel']) {
         document.getElementById(id).classList.add('hidden');
       }
       document.getElementById('feedback').textContent = '';
@@ -395,6 +409,38 @@
       document.getElementById('matchPanel').classList.remove('hidden');
     }
 
+    async function loadListeningChallenge() {
+      const direction = getDirection();
+      const response = await fetch(`/api/question/listening?direction=${direction}`);
+      const data = await response.json();
+      currentAnswer = data.answer;
+      currentListeningText = data.hearText;
+      currentListeningLang = data.hearLang;
+      
+      document.getElementById('modeLabel').textContent = `${data.label} · Listening Challenge`;
+      document.getElementById('prompt').textContent = 'Luister naar het woord en selecteer de juiste vertaling.';
+
+      const options = document.getElementById('listeningOptions');
+      options.innerHTML = '';
+      for (const option of data.options) {
+        const btn = document.createElement('button');
+        btn.textContent = option;
+        btn.className = 'option-btn';
+        btn.addEventListener('click', () => {
+          const correct = option.trim().toLowerCase() === currentAnswer.trim().toLowerCase();
+          document.getElementById('feedback').textContent = correct
+            ? '✅ Correct!'
+            : `❌ Correct antwoord: ${currentAnswer}`;
+        });
+        options.appendChild(btn);
+      }
+      
+      document.getElementById('listeningPanel').classList.remove('hidden');
+      
+      // Play audio immediately
+      await speak(currentListeningText, currentListeningLang);
+    }
+
     async function loadMode() {
       hidePanels();
       const mode = getMode();
@@ -406,6 +452,9 @@
       }
       if (mode === 'multiple_choice') {
         return loadMultipleChoice();
+      }
+      if (mode === 'listening') {
+        return loadListeningChallenge();
       }
       return loadMatchGame();
     }
@@ -613,6 +662,9 @@
     document.getElementById('speakAnswer').addEventListener('click', (e) => {
       const answerLang = (currentPromptLang === 'it') ? 'nl' : 'it';
       speak(currentAnswer, answerLang, e);
+    });
+    document.getElementById('playAudio').addEventListener('click', () => {
+      speak(currentListeningText, currentListeningLang);
     });
     document.getElementById('newReading').addEventListener('click', loadReadingExam);
     document.getElementById('checkReading').addEventListener('click', checkReadingExam);
