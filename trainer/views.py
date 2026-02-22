@@ -1,15 +1,12 @@
 import json
 import random
-from pathlib import Path
 
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
+from .models import VocabularyPair, ReadingStory, GrammarExercise
 
-VOCAB_FILE = Path(__file__).with_name("vocab_data.txt")
-READING_FILE = Path(__file__).with_name("reading_stories.json")
-
-# Lazy loading - don't import models at top level to avoid circular import
+# Cache to avoid repeated database queries
 _VOCAB_CACHE = None
 _READING_STORIES_CACHE = None
 _GRAMMAR_EXERCISES_CACHE = None
@@ -17,85 +14,41 @@ _UNIQUE_VOCAB_CACHE = None
 
 
 def _get_vocab():
-    """Get vocabulary from database, fallback to file if database is empty"""
+    """Get vocabulary from database"""
     global _VOCAB_CACHE
     
     if _VOCAB_CACHE is not None:
         return _VOCAB_CACHE
     
-    try:
-        from .models import VocabularyPair
-        vocab_from_db = list(VocabularyPair.objects.all().values('italian', 'dutch'))
-        if vocab_from_db:
-            _VOCAB_CACHE = vocab_from_db
-            return vocab_from_db
-    except Exception:
-        # Database might not exist yet during startup
-        pass
-    
-    # Fallback to file if database is empty
-    items = []
-    if VOCAB_FILE.exists():
-        for raw_line in VOCAB_FILE.read_text(encoding="utf-8").splitlines():
-            line = raw_line.strip()
-            if not line:
-                continue
-            separator = " – " if " – " in line else " - "
-            if separator not in line:
-                continue
-            italian, dutch = (part.strip() for part in line.split(separator, maxsplit=1))
-            if italian and dutch:
-                items.append({"italian": italian, "dutch": dutch})
-    
-    _VOCAB_CACHE = items
-    return items
+    _VOCAB_CACHE = list(VocabularyPair.objects.all().values('italian', 'dutch'))
+    return _VOCAB_CACHE
 
 
 def _get_reading_stories():
-    """Get reading stories from database, fallback to file if database is empty"""
+    """Get reading stories from database"""
     global _READING_STORIES_CACHE
     
     if _READING_STORIES_CACHE is not None:
         return _READING_STORIES_CACHE
     
-    try:
-        from .models import ReadingStory
-        stories_from_db = list(ReadingStory.objects.prefetch_related('questions').all())
-        
-        if stories_from_db:
-            result = []
-            for story in stories_from_db:
-                questions = []
-                for q in story.questions.all():
-                    questions.append({
-                        "question": q.question,
-                        "options": q.options,
-                        "answer": q.answer,
-                    })
-                result.append({
-                    "title": story.title,
-                    "level": story.level,
-                    "text": story.text,
-                    "questions": questions,
-                })
-            _READING_STORIES_CACHE = result
-            return result
-    except Exception:
-        # Database might not exist yet during startup
-        pass
-    
-    # Fallback to file if database is empty
-    try:
-        if READING_FILE.exists():
-            data = json.loads(READING_FILE.read_text(encoding="utf-8"))
-            if isinstance(data, list):
-                _READING_STORIES_CACHE = data
-                return data
-    except (FileNotFoundError, json.JSONDecodeError):
-        pass
-    
-    _READING_STORIES_CACHE = []
-    return []
+    stories_from_db = list(ReadingStory.objects.prefetch_related('questions').all())
+    result = []
+    for story in stories_from_db:
+        questions = []
+        for q in story.questions.all():
+            questions.append({
+                "question": q.question,
+                "options": q.options,
+                "answer": q.answer,
+            })
+        result.append({
+            "title": story.title,
+            "level": story.level,
+            "text": story.text,
+            "questions": questions,
+        })
+    _READING_STORIES_CACHE = result
+    return result
 
 
 def _get_grammar_exercises():
@@ -105,29 +58,8 @@ def _get_grammar_exercises():
     if _GRAMMAR_EXERCISES_CACHE is not None:
         return _GRAMMAR_EXERCISES_CACHE
     
-    try:
-        from .models import GrammarExercise
-        exercises = list(GrammarExercise.objects.all().values('prompt', 'options', 'answer', 'verb', 'tense'))
-        _GRAMMAR_EXERCISES_CACHE = exercises if exercises else []
-    except Exception:
-        _GRAMMAR_EXERCISES_CACHE = []
-    
+    _GRAMMAR_EXERCISES_CACHE = list(GrammarExercise.objects.all().values('prompt', 'options', 'answer', 'verb', 'tense'))
     return _GRAMMAR_EXERCISES_CACHE
-
-
-def get_vocab():
-    """Public accessor for vocabulary"""
-    return _get_vocab()
-
-
-def get_reading_stories():
-    """Public accessor for reading stories"""
-    return _get_reading_stories()
-
-
-def get_grammar_exercises():
-    """Public accessor for grammar exercises"""
-    return _get_grammar_exercises()
 
 
 def _unique_vocab(items):
@@ -146,23 +78,10 @@ def get_unique_vocab():
     global _UNIQUE_VOCAB_CACHE
     if _UNIQUE_VOCAB_CACHE is not None:
         return _UNIQUE_VOCAB_CACHE
-    _UNIQUE_VOCAB_CACHE = _unique_vocab(get_vocab())
+    _UNIQUE_VOCAB_CACHE = _unique_vocab(_get_vocab())
     return _UNIQUE_VOCAB_CACHE
 
 
-def _unique_vocab(items):
-    seen = set()
-    unique_items = []
-    for entry in items:
-        key = (entry["italian"], entry["dutch"])
-        if key in seen:
-            continue
-        seen.add(key)
-        unique_items.append(entry)
-    return unique_items
-
-
-UNIQUE_VOCAB = None
 _LAST_PROMPTS = {}
 _LAST_READING_INDEX = None
 _LAST_GRAMMAR_INDEX = None
@@ -189,8 +108,8 @@ def index(request):
         "trainer/index.html",
         {
             "total_words": len(get_unique_vocab()),
-            "total_entries": len(get_vocab()),
-            "reading_exams_count": len(get_reading_stories()),
+            "total_entries": len(_get_vocab()),
+            "reading_exams_count": len(_get_reading_stories()),
         },
     )
 
@@ -259,7 +178,7 @@ def match_pairs(request):
 def reading_exam(request):
     global _LAST_READING_INDEX
 
-    reading_stories = get_reading_stories()
+    reading_stories = _get_reading_stories()
     if not reading_stories:
         return JsonResponse({"detail": "No reading stories available"}, status=503)
 
@@ -299,7 +218,7 @@ def reading_exam(request):
 def grammar_exercise(request):
     global _LAST_GRAMMAR_INDEX
 
-    grammar_exercises = get_grammar_exercises()
+    grammar_exercises = _get_grammar_exercises()
     if not grammar_exercises:
         return JsonResponse({"detail": "No grammar exercises available"}, status=503)
 
