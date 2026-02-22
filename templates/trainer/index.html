@@ -106,7 +106,7 @@
 
       <div class="actions">
         <button id="newReading">Nieuw leesexamen</button>
-        <button id="checkReading" class="secondary">Controleer antwoorden</button>
+        <button id="checkReading" class="secondary">Controleer antwoorden<span id="readingScore"></span></button>
       </div>
 
       <p id="readingLevel" class="mode-label"></p>
@@ -141,12 +141,12 @@
     let currentPromptLang = '';
     let isPlaying = false;
 
-    async function speak(text, language = 'it') {
+    async function speak(text, language = 'it', evt = null) {
       if (isPlaying || !text) return;
       
       try {
         isPlaying = true;
-        const btn = event?.target;
+        const btn = evt?.target;
         if (btn) btn.classList.add('speaking');
         
         const response = await fetch(`/api/pronounce?text=${encodeURIComponent(text)}&lang=${language}`);
@@ -170,7 +170,7 @@
         await audio.play();
       } catch (error) {
         console.error('Speech error:', error);
-        if (event?.target) event.target.classList.remove('speaking');
+        if (evt?.target) evt.target.classList.remove('speaking');
         isPlaying = false;
       }
     }
@@ -464,6 +464,7 @@
       document.getElementById('readingTitle').textContent = data.title;
       document.getElementById('readingText').textContent = data.text;
       document.getElementById('readingFeedback').textContent = '';
+      document.getElementById('readingScore').textContent = '';
       renderReadingQuestions(data.questions || []);
       
         // Clear any previous feedback styling
@@ -513,7 +514,7 @@
         }
       });
 
-      document.getElementById('readingFeedback').textContent = `Score: ${correct}/${currentReading.questions.length} goed (${answered} beantwoord).`;
+      document.getElementById('readingScore').textContent = ` — Score: ${correct}/${currentReading.questions.length} goed (${answered} beantwoord)`;
     }
 
     function renderGrammarOptions(options) {
@@ -606,12 +607,12 @@
       document.getElementById('flashAnswer').textContent = `Antwoord: ${currentAnswer}`;
       document.getElementById('answerVoiceControls').classList.remove('hidden');
     });
-    document.getElementById('speakPrompt').addEventListener('click', () => {
-      speak(currentPromptWord, currentPromptLang);
+    document.getElementById('speakPrompt').addEventListener('click', (e) => {
+      speak(currentPromptWord, currentPromptLang, e);
     });
-    document.getElementById('speakAnswer').addEventListener('click', () => {
+    document.getElementById('speakAnswer').addEventListener('click', (e) => {
       const answerLang = (currentPromptLang === 'it') ? 'nl' : 'it';
-      speak(currentAnswer, answerLang);
+      speak(currentAnswer, answerLang, e);
     });
     document.getElementById('newReading').addEventListener('click', loadReadingExam);
     document.getElementById('checkReading').addEventListener('click', checkReadingExam);

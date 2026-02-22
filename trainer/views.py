@@ -253,6 +253,7 @@ def pronounce(request):
     """Generate pronunciation audio using Google Text-to-Speech"""
     from django.http import FileResponse
     import io
+    import traceback
     
     try:
         from gtts import gTTS
@@ -276,10 +277,12 @@ def pronounce(request):
     lang_code = lang_map.get(language, 'it')
     
     try:
-        tts = gTTS(text=text, lang=lang_code, slow=True)
+        tts = gTTS(text=text, lang=lang_code, slow=False)
         fp = io.BytesIO()
         tts.write_to_fp(fp)
         fp.seek(0)
         return FileResponse(fp, content_type='audio/mpeg', as_attachment=False)
     except Exception as e:
+        print(f"Error generating speech: {e}")
+        print(traceback.format_exc())
         return JsonResponse({"error": str(e)}, status=500)
