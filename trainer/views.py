@@ -175,6 +175,46 @@ def match_pairs(request):
     return JsonResponse({"italian": italian_words, "dutch": dutch_words, "pairs": pairs})
 
 
+def listening_challenge(request):
+    direction = request.GET.get("direction", "it_to_nl")
+    item = _random_prompt_item("listening", direction)
+    prompt_data = _build_prompt(item, direction)
+
+    # For listening challenge: prompt is what we hear (Italian), answer is the translation
+    if direction == "nl_to_it":
+        # User hears Dutch, selects Italian
+        answer_key = "italian"
+        hear_text = prompt_data["prompt"]  # Dutch word (what they hear)
+        hear_lang = "nl"
+    else:
+        # User hears Italian, selects Dutch (default)
+        answer_key = "dutch"
+        hear_text = item["italian"]  # Italian word (what they hear)
+        hear_lang = "it"
+
+    unique_vocab = get_unique_vocab()
+    pool = list(
+        {
+            entry[answer_key]
+            for entry in unique_vocab
+            if entry[answer_key] != prompt_data["answer"]
+        }
+    )
+    distractors = random.sample(pool, k=min(3, len(pool)))
+    options = distractors + [prompt_data["answer"]]
+    random.shuffle(options)
+
+    return JsonResponse(
+        {
+            "hearText": hear_text,
+            "hearLang": hear_lang,
+            "answer": prompt_data["answer"],
+            "label": prompt_data["label"],
+            "options": options,
+        }
+    )
+
+
 def reading_exam(request):
     global _LAST_READING_INDEX
 
