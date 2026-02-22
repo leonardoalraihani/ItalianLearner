@@ -1,0 +1,142 @@
+[
+  {
+    "prompt": "Completa: Dopo la riunione, loro ____ di cambiare piano.",
+    "options": ["hanno deciso", "decidono", "decidevano", "decideranno"],
+    "answer": "hanno deciso",
+    "verb": "decidere",
+    "tense": "passato prossimo"
+  },
+  {
+    "prompt": "Completa: Tu ____ la soluzione piu semplice.",
+    "options": ["scegli", "sceglie", "sceglierai", "hai scelto"],
+    "answer": "scegli",
+    "verb": "scegliere",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: Ieri noi ____ a finire in tempo.",
+    "options": ["siamo riusciti", "riusciamo", "riuscivamo", "riusciremo"],
+    "answer": "siamo riusciti",
+    "verb": "riuscire",
+    "tense": "passato prossimo"
+  },
+  {
+    "prompt": "Completa: Il docente ____ di usare il dizionario.",
+    "options": ["permette", "permetteva", "ha permesso", "permettera"],
+    "answer": "permette",
+    "verb": "permettere",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: L'azienda ____ i prezzi stabili.",
+    "options": ["mantiene", "manteneva", "ha mantenuto", "manterra"],
+    "answer": "mantiene",
+    "verb": "mantenere",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: Negli ultimi mesi, lui ____ molto.",
+    "options": ["e migliorato", "migliora", "migliorava", "migliorera"],
+    "answer": "e migliorato",
+    "verb": "migliorare",
+    "tense": "passato prossimo"
+  },
+  {
+    "prompt": "Completa: Domani noi ____ l'obiettivo.",
+    "options": ["raggiungeremo", "raggiungiamo", "abbiamo raggiunto", "raggiungevamo"],
+    "answer": "raggiungeremo",
+    "verb": "raggiungere",
+    "tense": "futuro semplice"
+  },
+  {
+    "prompt": "Completa: Tutto ____ dal tempo.",
+    "options": ["dipende", "dipendeva", "e dipeso", "dipendera"],
+    "answer": "dipende",
+    "verb": "dipendere",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: Loro ____ una nuova idea.",
+    "options": ["hanno proposto", "propongono", "proponevano", "proporranno"],
+    "answer": "hanno proposto",
+    "verb": "proporre",
+    "tense": "passato prossimo"
+  },
+  {
+    "prompt": "Completa: Finalmente abbiamo ____ il problema.",
+    "options": ["risolto", "risolviamo", "risolvevamo", "risolveremo"],
+    "answer": "risolto",
+    "verb": "risolvere",
+    "tense": "passato prossimo"
+  },
+  {
+    "prompt": "Completa: Io ____ di fare rumore.",
+    "options": ["evito", "evitavo", "ho evitato", "evitero"],
+    "answer": "evito",
+    "verb": "evitare",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: Ti ____ di chiudere la porta?",
+    "options": ["ricordi", "ricordavi", "ti sei ricordato", "ricorderai"],
+    "answer": "ricordi",
+    "verb": "ricordarsi",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: L'ufficio ____ un corso.",
+    "options": ["organizza", "organizzava", "ha organizzato", "organizzera"],
+    "answer": "organizza",
+    "verb": "organizzare",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: Noi ____ il volo ieri.",
+    "options": ["abbiamo prenotato", "prenotiamo", "prenotavamo", "prenoteremo"],
+    "answer": "abbiamo prenotato",
+    "verb": "prenotare",
+    "tense": "passato prossimo"
+  },
+  {
+    "prompt": "Completa: Lei ____ alla conferenza domani.",
+    "options": ["partecipera", "partecipa", "ha partecipato", "partecipava"],
+    "answer": "partecipera",
+    "verb": "partecipare",
+    "tense": "futuro semplice"
+  },
+  {
+    "prompt": "Completa: Questa scelta ____ i costi.",
+    "options": ["riduce", "riduceva", "ha ridotto", "ridurra"],
+    "answer": "riduce",
+    "verb": "ridurre",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: Domani noi ____ il progetto.",
+    "options": ["svilupperemo", "sviluppiamo", "abbiamo sviluppato", "sviluppavamo"],
+    "answer": "svilupperemo",
+    "verb": "sviluppare",
+    "tense": "futuro semplice"
+  },
+  {
+    "prompt": "Completa: Lui ____ la proposta senza esitazioni.",
+    "options": ["ha accettato", "accetta", "accettava", "accettera"],
+    "answer": "ha accettato",
+    "verb": "accettare",
+    "tense": "passato prossimo"
+  },
+  {
+    "prompt": "Completa: Noi ____ i cambiamenti necessari.",
+    "options": ["affrontiamo", "affrontavamo", "abbiamo affrontato", "affronteremo"],
+    "answer": "affrontiamo",
+    "verb": "affrontare",
+    "tense": "presente"
+  },
+  {
+    "prompt": "Completa: Loro ____ i documenti richiesti.",
+    "options": ["hanno consegnato", "consegnano", "consegnavano", "consegneranno"],
+    "answer": "hanno consegnato",
+    "verb": "consegnare",
+    "tense": "passato prossimo"
+  }
+]

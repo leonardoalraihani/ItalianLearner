@@ -9,4 +9,5 @@ urlpatterns = [
     path("api/reading", views.reading_exam, name="reading_exam"),
     path("api/grammar", views.grammar_exercise, name="grammar_exercise"),
     path("api/check", views.check_answer, name="check"),
+    path("api/pronounce", views.pronounce, name="pronounce"),
 ]
