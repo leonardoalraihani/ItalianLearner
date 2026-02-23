@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Woorden Toevoegen - Italian B1 Trainer</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'trainer/style.css' %}">
+  <style>
+    .word-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-width: 600px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .form-group label {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .form-group input {
+      padding: 0.75rem 1rem;
+      border: 2px solid rgba(14, 165, 233, 0.3);
+      border-radius: 12px;
+      font-size: 1rem;
+      font-family: inherit;
+      transition: all 0.3s ease;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+      background: rgba(14, 165, 233, 0.05);
+    }
+
+    .translations-list {
+      margin-top: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .translation-item {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 1.2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.3s ease;
+    }
+
+    .translation-item:hover {
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.15);
+      transform: translateY(-2px);
+    }
+
+    .translation-pair {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .translation-pair-text {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .word-nl {
+      font-weight: 600;
+      color: var(--ink);
+      min-width: 120px;
+    }
+
+    .word-it {
+      color: var(--ink-muted);
+      font-style: italic;
+    }
+
+    .arrow {
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    .translation-meta {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+    }
+
+    .success-message {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--success);
+      font-weight: 500;
+    }
+
+    .loading-spinner {
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      border: 2px solid rgba(16, 185, 129, 0.3);
+      border-top-color: var(--success);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error-message {
+      color: var(--danger);
+      background: rgba(220, 38, 38, 0.1);
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      border-left: 3px solid var(--danger);
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .btn-add {
+      flex: 1;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      transition: all 0.3s ease;
+    }
+
+    .back-link:hover {
+      color: var(--accent-strong);
+      transform: translateX(-4px);
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="/">Italian B1 Trainer</a>
+      <div class="nav-links">
+        <a href="/">Woordtrainer</a>
+        <a href="/#grammar">Grammatica</a>
+        <a href="/#reading">Begrijpend Lezen</a>
+        <a href="/word-adder" style="color: var(--accent); background: rgba(14, 165, 233, 0.15);">Woorden Toevoegen</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <a href="/" class="back-link">← Terug naar trainer</a>
+
+    <header class="hero">
+      <h1>Woorden Toevoegen</h1>
+      <p class="subtitle">Voeg Nederlandse woorden toe en we vertalen ze automatisch naar het Italiaans!</p>
+    </header>
+
+    <section class="card">
+      <h2>Nieuw woord toevoegen</h2>
+      <p class="subtitle">Typ een Nederlands woord en het wordt automatisch vertaald naar het Italiaans en opgeslagen.</p>
+
+      <form class="word-form" id="wordForm">
+        <div class="form-group">
+          <label for="dutchWord">Nederlands woord:</label>
+          <input
+            type="text"
+            id="dutchWord"
+            name="dutch"
+            placeholder="Bijv. huis, boom, katje..."
+            autocomplete="off"
+            required
+          />
+        </div>
+
+        <div id="error" class="error-message" style="display: none;"></div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary btn-add" id="addBtn">
+            Toevoegen en vertalen
+          </button>
+        </div>
+      </form>
+
+      <div id="feedback" class="feedback"></div>
+    </section>
+
+    <section class="card translations-list" id="translationsContainer" style="display: none;">
+      <h2>Toegevoegde woorden</h2>
+      <p class="subtitle">Alle woorden die je hebt toegevoegd:</p>
+      <div id="translationsList"></div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('wordForm');
+    const dutchInput = document.getElementById('dutchWord');
+    const addBtn = document.getElementById('addBtn');
+    const errorDiv = document.getElementById('error');
+    const feedbackDiv = document.getElementById('feedback');
+    const translationsContainer = document.getElementById('translationsContainer');
+    const translationsList = document.getElementById('translationsList');
+
+    let addedWords = [];
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorDiv.style.display = 'none';
+      feedbackDiv.textContent = '';
+
+      const dutchWord = dutchInput.value.trim();
+
+      if (!dutchWord) {
+        errorDiv.textContent = 'Voer een Nederlands woord in.';
+        errorDiv.style.display = 'block';
+        return;
+      }
+
+      // Show loading state
+      addBtn.disabled = true;
+      addBtn.textContent = 'Bezig met vertalen...';
+      feedbackDiv.innerHTML = '<div class="loading-spinner"></div> Bezig met vertalen en opslaan...';
+
+      try {
+        const response = await fetch('/api/add-vocabulary', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ dutch: dutchWord }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || data.detail || 'Er is een fout opgetreden');
+        }
+
+        // Add to list
+        addedWords.unshift({
+          id: data.id,
+          dutch: data.dutch,
+          italian: data.italian,
+          timestamp: new Date().toLocaleString('nl-NL'),
+        });
+
+        // Update UI
+        dutchInput.value = '';
+        dutchInput.focus();
+        feedbackDiv.innerHTML = `
+          <div class="success-message">
+            ✓ "${data.dutch}" → "${data.italian}" toegevoegd!
+          </div>
+        `;
+
+        renderTranslations();
+
+        // Clear feedback after 3 seconds
+        setTimeout(() => {
+          feedbackDiv.textContent = '';
+        }, 3000);
+      } catch (error) {
+        errorDiv.textContent = `Fout: ${error.message}`;
+        errorDiv.style.display = 'block';
+        feedbackDiv.textContent = '';
+      } finally {
+        addBtn.disabled = false;
+        addBtn.textContent = 'Toevoegen en vertalen';
+      }
+    });
+
+    function renderTranslations() {
+      if (addedWords.length === 0) {
+        translationsContainer.style.display = 'none';
+        return;
+      }
+
+      translationsContainer.style.display = 'flex';
+      translationsList.innerHTML = addedWords
+        .map(
+          (word) => `
+        <div class="translation-item">
+          <div class="translation-pair">
+            <div class="translation-pair-text">
+              <span class="word-nl">${escapeHtml(word.dutch)}</span>
+              <span class="arrow">→</span>
+              <span class="word-it">${escapeHtml(word.italian)}</span>
+            </div>
+            <div class="translation-meta">${word.timestamp}</div>
+          </div>
+          <div class="success-message">✓ Opgeslagen</div>
+        </div>
+      `
+        )
+        .join('');
+    }
+
+    function escapeHtml(text) {
+      const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
+      };
+      return text.replace(/[&<>"']/g, (m) => map[m]);
+    }
+
+    // Focus on input on page load
+    dutchInput.focus();
+  </script>
+</body>
+</html>

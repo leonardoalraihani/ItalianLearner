@@ -326,3 +326,77 @@ def pronounce(request):
         print(f"Error generating speech: {e}")
         print(traceback.format_exc())
         return JsonResponse({"error": str(e)}, status=500)
+
+
+def word_adder(request):
+    """Render the word addition page"""
+    return render(request, "trainer/word_adder.html")
+
+
+@csrf_exempt
+def add_vocabulary(request):
+    """API endpoint to add a Dutch word and automatically translate it to Italian"""
+    if request.method != "POST":
+        return JsonResponse({"detail": "Method not allowed"}, status=405)
+
+    try:
+        body = json.loads(request.body or b"{}")
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+    dutch_word = (body.get("dutch") or "").strip()
+    
+    if not dutch_word:
+        return JsonResponse({"error": "Dutch word is required"}, status=400)
+
+    try:
+        from deep_translator import GoogleTranslator
+    except ImportError:
+        return JsonResponse({"error": "Translation library not installed"}, status=500)
+
+    try:
+        translator = GoogleTranslator(source='nl', target='it')
+        # Translate Dutch to Italian
+        italian_word = translator.translate(dutch_word).strip()
+        
+        if not italian_word:
+            return JsonResponse({"error": "Translation failed"}, status=500)
+
+        # Check if this pair already exists
+        existing = VocabularyPair.objects.filter(
+            italian=italian_word,
+            dutch=dutch_word
+        ).first()
+        
+        if existing:
+            return JsonResponse({
+                "success": True,
+                "message": "Word pair already exists",
+                "italian": italian_word,
+                "dutch": dutch_word,
+                "id": existing.id
+            })
+        
+        # Create new vocabulary pair
+        vocab_pair = VocabularyPair.objects.create(
+            italian=italian_word,
+            dutch=dutch_word
+        )
+        
+        # Clear the cache to update the word list
+        global _VOCAB_CACHE, _UNIQUE_VOCAB_CACHE
+        _VOCAB_CACHE = None
+        _UNIQUE_VOCAB_CACHE = None
+        
+        return JsonResponse({
+            "success": True,
+            "message": "Word added successfully",
+            "italian": italian_word,
+            "dutch": dutch_word,
+            "id": vocab_pair.id
+        })
+        
+    except Exception as e:
+        print(f"Error adding vocabulary: {e}")
+        print(traceback.format_exc())
+        return JsonResponse({"error": str(e)}, status=500)
