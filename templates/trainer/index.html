@@ -30,6 +30,17 @@
       <h2>Woordtrainer</h2>
       <div class="selector-group">
         <div class="selector-card">
+          <label>Sectie</label>
+          <div class="button-group section-buttons">
+            {% for section in sections %}
+            <button type="button" class="btn-toggle {% if forloop.first %}active{% endif %}" data-section="{{ section.id }}" title="{{ section.name }}">
+              <span class="btn-icon">📚</span>
+              <span class="btn-label">{{ section.name }}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="selector-card">
           <label>Leerstand</label>
           <div class="button-group mode-buttons">
             <button type="button" class="btn-toggle active" data-mode="flashcards" title="Flashcards">
@@ -205,9 +216,15 @@
       return document.querySelector('.direction-buttons .btn-toggle.active').dataset.direction;
     }
 
+    function getSection() {
+      const activeBtn = document.querySelector('.section-buttons .btn-toggle.active');
+      return activeBtn ? activeBtn.dataset.section : null;
+    }
+
     async function loadTypingQuestion() {
       const direction = getDirection();
-      const response = await fetch(`/api/question?direction=${direction}`);
+      const section = getSection();
+      const response = await fetch(`/api/question?direction=${direction}${section ? '&section=' + section : ''}`);
       const data = await response.json();
       currentAnswer = data.answer;
       document.getElementById('modeLabel').textContent = `${data.label} · Typing Challenge`;
@@ -219,7 +236,8 @@
 
     async function loadFlashcard() {
       const direction = getDirection();
-      const response = await fetch(`/api/question?direction=${direction}`);
+      const section = getSection();
+      const response = await fetch(`/api/question?direction=${direction}${section ? '&section=' + section : ''}`);
       const data = await response.json();
       currentAnswer = data.answer;
       
@@ -236,7 +254,8 @@
 
     async function loadMultipleChoice() {
       const direction = getDirection();
-      const response = await fetch(`/api/question/mc?direction=${direction}`);
+      const section = getSection();
+      const response = await fetch(`/api/question/mc?direction=${direction}${section ? '&section=' + section : ''}`);
       const data = await response.json();
       currentAnswer = data.answer;
       document.getElementById('modeLabel').textContent = `${data.label} · Multiple Choice`;
@@ -260,7 +279,8 @@
     }
 
     async function loadMatchGame() {
-      const response = await fetch('/api/question/match');
+      const section = getSection();
+      const response = await fetch(`/api/question/match${section ? '?section=' + section : ''}`);
       const data = await response.json();
       document.getElementById('modeLabel').textContent = 'Italiaans ↔ Nederlands · Match Pairs';
       document.getElementById('prompt').textContent = 'Koppel elk Italiaans woord aan de juiste Nederlandse vertaling.';
@@ -412,7 +432,8 @@
 
     async function loadListeningChallenge() {
       const direction = getDirection();
-      const response = await fetch(`/api/question/listening?direction=${direction}`);
+      const section = getSection();
+      const response = await fetch(`/api/question/listening?direction=${direction}${section ? '&section=' + section : ''}`);
       const data = await response.json();
       currentAnswer = data.answer;
       currentListeningText = data.hearText;
@@ -645,6 +666,15 @@
     document.querySelectorAll('.direction-buttons .btn-toggle').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.direction-buttons .btn-toggle').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadMode();
+      });
+    });
+
+    // Section button listeners
+    document.querySelectorAll('.section-buttons .btn-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.section-buttons .btn-toggle').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         loadMode();
       });

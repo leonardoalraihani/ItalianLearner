@@ -1,9 +1,22 @@
 from django.db import models
 
 
+class Section(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name_plural = "Sections"
+
+    def __str__(self):
+        return self.name
+
+
 class VocabularyPair(models.Model):
     italian = models.CharField(max_length=255)
     dutch = models.CharField(max_length=255)
+    section = models.ForeignKey(Section, on_delete=models.CASCADE, related_name='vocabulary_pairs', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

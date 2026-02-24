@@ -4,24 +4,30 @@ import random
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
-from .models import VocabularyPair, ReadingStory, GrammarExercise
+from .models import VocabularyPair, ReadingStory, GrammarExercise, Section
 
 # Cache to avoid repeated database queries
-_VOCAB_CACHE = None
+_VOCAB_CACHE = {}
 _READING_STORIES_CACHE = None
 _GRAMMAR_EXERCISES_CACHE = None
-_UNIQUE_VOCAB_CACHE = None
+_UNIQUE_VOCAB_CACHE = {}
 
 
-def _get_vocab():
-    """Get vocabulary from database"""
+def _get_vocab(section_id=None):
+    """Get vocabulary from database, optionally filtered by section"""
     global _VOCAB_CACHE
     
-    if _VOCAB_CACHE is not None:
-        return _VOCAB_CACHE
+    cache_key = section_id if section_id else 'all'
     
-    _VOCAB_CACHE = list(VocabularyPair.objects.all().values('italian', 'dutch'))
-    return _VOCAB_CACHE
+    if cache_key in _VOCAB_CACHE:
+        return _VOCAB_CACHE[cache_key]
+    
+    queryset = VocabularyPair.objects.all()
+    if section_id:
+        queryset = queryset.filter(section_id=section_id)
+    
+    _VOCAB_CACHE[cache_key] = list(queryset.values('italian', 'dutch'))
+    return _VOCAB_CACHE[cache_key]
 
 
 def _get_reading_stories():
@@ -74,12 +80,15 @@ def _unique_vocab(items):
     return unique_items
 
 
-def get_unique_vocab():
+def get_unique_vocab(section_id=None):
     global _UNIQUE_VOCAB_CACHE
-    if _UNIQUE_VOCAB_CACHE is not None:
-        return _UNIQUE_VOCAB_CACHE
-    _UNIQUE_VOCAB_CACHE = _unique_vocab(_get_vocab())
-    return _UNIQUE_VOCAB_CACHE
+    cache_key = section_id if section_id else 'all'
+    
+    if cache_key in _UNIQUE_VOCAB_CACHE:
+        return _UNIQUE_VOCAB_CACHE[cache_key]
+    
+    _UNIQUE_VOCAB_CACHE[cache_key] = _unique_vocab(_get_vocab(section_id))
+    return _UNIQUE_VOCAB_CACHE[cache_key]
 
 
 _LAST_PROMPTS = {}
@@ -87,10 +96,10 @@ _LAST_READING_INDEX = None
 _LAST_GRAMMAR_INDEX = None
 
 
-def _random_prompt_item(mode, direction):
-    key = f"{mode}:{direction}"
+def _random_prompt_item(mode, direction, section_id=None):
+    key = f"{mode}:{direction}:{section_id if section_id else 'all'}"
     previous = _LAST_PROMPTS.get(key)
-    unique = get_unique_vocab()
+    unique = get_unique_vocab(section_id)
     if len(unique) <= 1:
         item = unique[0] if unique else {}
     else:
@@ -103,12 +112,17 @@ def _random_prompt_item(mode, direction):
 
 
 def index(request):
+    sections = list(Section.objects.all().values('id', 'name'))
+    all_vocab_count = len(get_unique_vocab())
+    all_entries_count = len(_get_vocab())
+    
     return render(
         request,
         "trainer/index.html",
         {
-            "total_words": len(get_unique_vocab()),
-            "total_entries": len(_get_vocab()),
+            "sections": sections,
+            "total_words": all_vocab_count,
+            "total_entries": all_entries_count,
             "reading_exams_count": len(_get_reading_stories()),
         },
     )
@@ -133,17 +147,21 @@ def _build_prompt(item, direction):
 
 def question(request):
     direction = request.GET.get("direction", "it_to_nl")
-    item = _random_prompt_item("question", direction)
+    section_id = request.GET.get("section")
+    section_id = int(section_id) if section_id else None
+    item = _random_prompt_item("question", direction, section_id)
     return JsonResponse(_build_prompt(item, direction))
 
 
 def multiple_choice_question(request):
     direction = request.GET.get("direction", "it_to_nl")
-    item = _random_prompt_item("multiple_choice", direction)
+    section_id = request.GET.get("section")
+    section_id = int(section_id) if section_id else None
+    item = _random_prompt_item("multiple_choice", direction, section_id)
     prompt_data = _build_prompt(item, direction)
 
     answer_key = "italian" if direction == "nl_to_it" else "dutch"
-    unique_vocab = get_unique_vocab()
+    unique_vocab = get_unique_vocab(section_id)
     pool = list(
         {
             entry[answer_key]
@@ -166,7 +184,9 @@ def multiple_choice_question(request):
 
 
 def match_pairs(request):
-    unique_vocab = get_unique_vocab()
+    section_id = request.GET.get("section")
+    section_id = int(section_id) if section_id else None
+    unique_vocab = get_unique_vocab(section_id)
     sample_size = min(5, len(unique_vocab))
     pairs = random.sample(unique_vocab, sample_size)
     italian_words = [p["italian"] for p in pairs]
@@ -177,7 +197,9 @@ def match_pairs(request):
 
 def listening_challenge(request):
     direction = request.GET.get("direction", "it_to_nl")
-    item = _random_prompt_item("listening", direction)
+    section_id = request.GET.get("section")
+    section_id = int(section_id) if section_id else None
+    item = _random_prompt_item("listening", direction, section_id)
     prompt_data = _build_prompt(item, direction)
 
     # For listening challenge: prompt is what we hear (Italian), answer is the translation
@@ -192,7 +214,7 @@ def listening_challenge(request):
         hear_text = item["italian"]  # Italian word (what they hear)
         hear_lang = "it"
 
-    unique_vocab = get_unique_vocab()
+    unique_vocab = get_unique_vocab(section_id)
     pool = list(
         {
             entry[answer_key]
@@ -330,7 +352,8 @@ def pronounce(request):
 
 def word_adder(request):
     """Render the word addition page"""
-    return render(request, "trainer/word_adder.html")
+    sections = list(Section.objects.all().values('id', 'name'))
+    return render(request, "trainer/word_adder.html", {"sections": sections})
 
 
 @csrf_exempt
@@ -345,6 +368,7 @@ def add_vocabulary(request):
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
     dutch_word = (body.get("dutch") or "").strip()
+    section_id = body.get("section")
     
     if not dutch_word:
         return JsonResponse({"error": "Dutch word is required"}, status=400)
@@ -377,16 +401,25 @@ def add_vocabulary(request):
                 "id": existing.id
             })
         
+        # Get the section if provided
+        section = None
+        if section_id:
+            try:
+                section = Section.objects.get(id=section_id)
+            except Section.DoesNotExist:
+                return JsonResponse({"error": "Invalid section ID"}, status=400)
+        
         # Create new vocabulary pair
         vocab_pair = VocabularyPair.objects.create(
             italian=italian_word,
-            dutch=dutch_word
+            dutch=dutch_word,
+            section=section
         )
         
         # Clear the cache to update the word list
         global _VOCAB_CACHE, _UNIQUE_VOCAB_CACHE
-        _VOCAB_CACHE = None
-        _UNIQUE_VOCAB_CACHE = None
+        _VOCAB_CACHE = {}
+        _UNIQUE_VOCAB_CACHE = {}
         
         return JsonResponse({
             "success": True,
@@ -397,6 +430,7 @@ def add_vocabulary(request):
         })
         
     except Exception as e:
+        import traceback
         print(f"Error adding vocabulary: {e}")
         print(traceback.format_exc())
         return JsonResponse({"error": str(e)}, status=500)

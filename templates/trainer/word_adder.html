@@ -25,7 +25,8 @@
       color: var(--ink);
     }
 
-    .form-group input {
+    .form-group input,
+    .form-group select {
       padding: 0.75rem 1rem;
       border: 2px solid rgba(14, 165, 233, 0.3);
       border-radius: 12px;
@@ -34,7 +35,8 @@
       transition: all 0.3s ease;
     }
 
-    .form-group input:focus {
+    .form-group input:focus,
+    .form-group select:focus {
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
@@ -189,6 +191,15 @@
           />
         </div>
 
+        <div class="form-group">
+          <label for="section">Sectie:</label>
+          <select id="section" name="section" class="form-select">
+            {% for section in sections %}
+            <option value="{{ section.id }}">{{ section.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
         <div id="error" class="error-message" style="display: none;"></div>
 
         <div class="form-actions">
@@ -225,6 +236,8 @@
       feedbackDiv.textContent = '';
 
       const dutchWord = dutchInput.value.trim();
+      const sectionSelect = document.getElementById('section');
+      const sectionId = sectionSelect.value;
 
       if (!dutchWord) {
         errorDiv.textContent = 'Voer een Nederlands woord in.';
@@ -243,7 +256,7 @@
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ dutch: dutchWord }),
+          body: JSON.stringify({ dutch: dutchWord, section: sectionId }),
         });
 
         const data = await response.json();
