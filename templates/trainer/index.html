@@ -63,6 +63,14 @@
               <span class="btn-icon">🔗</span>
               <span class="btn-label">Match</span>
             </button>
+            <button type="button" class="btn-toggle" data-mode="exam" title="Examen">
+              <span class="btn-icon">📝</span>
+              <span class="btn-label">Examen</span>
+            </button>
+            <button type="button" class="btn-toggle" data-mode="rumble" title="Rumble - Mix van alles">
+              <span class="btn-icon">🎲</span>
+              <span class="btn-label">Rumble</span>
+            </button>
           </div>
         </div>
         <div class="selector-card">
@@ -114,6 +122,61 @@
           <button id="playAudio" class="btn-primary">🔊 Herhaal</button>
         </div>
         <div id="listeningOptions"></div>
+      </div>
+
+      <div id="microReadingPanel" class="panel hidden">
+        <h3 id="microReadingTitle">Begrijpend Lezen</h3>
+        <p id="microReadingText" class="micro-reading-text"></p>
+        <div id="microReadingQuestion">
+          <p id="microReadingPrompt"></p>
+          <div id="microReadingOptions"></div>
+        </div>
+      </div>
+
+      <div id="examPanel" class="panel hidden">
+        <div id="examProgress" class="exam-progress"></div>
+        <div id="examQuestion" class="exam-question-container">
+          <h3 id="examPrompt"></h3>
+          <div id="examAnswerTyping" class="exam-answer-section hidden">
+            <input id="examAnswer" type="text" placeholder="Typ je vertaling" autocomplete="off">
+          </div>
+          <div id="examAnswerMC" class="exam-answer-section hidden">
+            <div id="examMCOptions"></div>
+          </div>
+          <div id="examAnswerMatch" class="exam-answer-section hidden">
+            <div id="examMatchArea"></div>
+          </div>
+          <div class="exam-navigation">
+            <button id="examPrev" class="secondary" type="button">← Vorige</button>
+            <button id="examNext" class="btn-primary" type="button">Volgende →</button>
+            <button id="examFinish" class="btn-primary hidden" type="button">Voltooien</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="examResults" class="panel hidden">
+        <h3>Examen voltooid!</h3>
+        <div class="exam-score">
+          <div class="score-percentage" id="examScorePercentage"></div>
+          <div class="score-details" id="examScoreDetails"></div>
+          <div class="exam-date" id="examDate"></div>
+        </div>
+        <div id="examReviewProgress" class="exam-progress"></div>
+        <div id="examReview" class="exam-review-container hidden">
+          <h4 id="examReviewQuestionTitle"></h4>
+          <div class="exam-review-answer">
+            <div class="review-section">
+              <strong>Jouw antwoord:</strong>
+              <div id="examReviewYourAnswer" class="review-answer-text"></div>
+            </div>
+            <div class="review-section">
+              <strong>Correct antwoord:</strong>
+              <div id="examReviewCorrectAnswer" class="review-answer-text correct"></div>
+            </div>
+          </div>
+          <button id="examReviewClose" class="secondary">Sluiten</button>
+        </div>
+        <button id="examRestart" class="btn-primary">Nieuw examen</button>
       </div>
 
       <div class="actions">
@@ -202,7 +265,7 @@
     }
 
     function hidePanels() {
-      for (const id of ['typingPanel', 'flashcardPanel', 'multipleChoicePanel', 'matchPanel', 'listeningPanel']) {
+      for (const id of ['typingPanel', 'flashcardPanel', 'multipleChoicePanel', 'matchPanel', 'listeningPanel', 'microReadingPanel', 'examPanel', 'examResults']) {
         document.getElementById(id).classList.add('hidden');
       }
       document.getElementById('feedback').textContent = '';
@@ -466,6 +529,10 @@
     async function loadMode() {
       hidePanels();
       const mode = getMode();
+      
+      // Show the regular next button for non-exam modes
+      document.querySelector('.actions').style.display = 'flex';
+      
       if (mode === 'typing') {
         return loadTypingQuestion();
       }
@@ -478,7 +545,541 @@
       if (mode === 'listening') {
         return loadListeningChallenge();
       }
+      if (mode === 'exam') {
+        return loadExam();
+      }
+      if (mode === 'rumble') {
+        return loadRumble();
+      }
       return loadMatchGame();
+    }
+    
+    // Rumble mode - Random mix of all modes except exam
+    let rumbleCurrentMode = null;
+    const rumbleModes = ['flashcards', 'typing', 'multiple_choice', 'listening', 'match', 'micro_reading'];
+    
+    async function loadRumble() {
+      // Pick a random mode from rumbleModes
+      rumbleCurrentMode = rumbleModes[Math.floor(Math.random() * rumbleModes.length)];
+      
+      document.getElementById('modeLabel').textContent = `Rumble Mode 🎲`;
+      
+      console.log('Rumble selected mode:', rumbleCurrentMode);
+      
+      if (rumbleCurrentMode === 'flashcards') {
+        return loadFlashcard();
+      } else if (rumbleCurrentMode === 'typing') {
+        return loadTypingQuestion();
+      } else if (rumbleCurrentMode === 'multiple_choice') {
+        return loadMultipleChoice();
+      } else if (rumbleCurrentMode === 'listening') {
+        return loadListeningChallenge();
+      } else if (rumbleCurrentMode === 'match') {
+        return loadMatchGame();
+      } else if (rumbleCurrentMode === 'micro_reading') {
+        return loadMicroReading();
+      }
+    }
+    
+    async function loadMicroReading() {
+      const direction = getDirection();
+      const section = getSection();
+      const response = await fetch(`/api/micro-reading?direction=${direction}${section ? '&section=' + section : ''}`);
+      const data = await response.json();
+      
+      if (data.error) {
+        alert(data.error);
+        return;
+      }
+      
+      document.getElementById('microReadingText').textContent = data.text;
+      document.getElementById('microReadingPrompt').textContent = data.question;
+      
+      const optionsDiv = document.getElementById('microReadingOptions');
+      optionsDiv.innerHTML = '';
+      
+      data.options.forEach(option => {
+        const btn = document.createElement('button');
+        btn.textContent = option;
+        btn.className = 'option-btn';
+        btn.addEventListener('click', () => {
+          const correct = option === data.answer;
+          document.getElementById('feedback').textContent = correct
+            ? '✅ Correct!'
+            : `❌ Correct antwoord: ${data.answer}`;
+        });
+        optionsDiv.appendChild(btn);
+      });
+      
+      document.getElementById('microReadingPanel').classList.remove('hidden');
+    }
+
+    // Exam mode variables
+    let examQuestions = [];
+    let examAnswers = [];
+    let examCurrentIndex = 0;
+    let examAnswerStatus = []; // 'unanswered', 'answered', 'correct', 'incorrect'
+    let examMatchAssignments = []; // Store match assignments per question
+
+    async function loadExam() {
+      const direction = getDirection();
+      const section = getSection();
+      const response = await fetch(`/api/exam?direction=${direction}${section ? '&section=' + section : ''}`);
+      const data = await response.json();
+      
+      if (data.error) {
+        alert(data.error);
+        return;
+      }
+      
+      examQuestions = data.questions;
+      examAnswers = new Array(examQuestions.length).fill('');
+      examAnswerStatus = new Array(examQuestions.length).fill('unanswered');
+      examMatchAssignments = new Array(examQuestions.length).fill(null);
+      examCurrentIndex = 0;
+      
+      // Hide results and review if restarting
+      document.getElementById('examResults').classList.add('hidden');
+      document.getElementById('examReview').classList.add('hidden');
+      
+      document.getElementById('modeLabel').textContent = `Examen · ${examQuestions.length} vragen`;
+      document.getElementById('prompt').textContent = 'Beantwoord alle vragen en klik op Voltooien om je score te zien.';
+      document.getElementById('examPanel').classList.remove('hidden');
+      
+      // Hide the regular next button during exam
+      document.querySelector('.actions').style.display = 'none';
+      
+      // Setup event delegation for MC buttons
+      setupMCEventDelegation();
+      
+      renderExamProgress();
+      showExamQuestion();
+    }
+
+    function renderExamProgress() {
+      const progressDiv = document.getElementById('examProgress');
+      progressDiv.innerHTML = '';
+      
+      console.log('Rendering exam progress, current statuses:', examAnswerStatus);
+      
+      examQuestions.forEach((_, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'exam-progress-btn';
+        btn.textContent = index + 1;
+        btn.dataset.index = index;
+        
+        const status = examAnswerStatus[index];
+        console.log(`Question ${index + 1} status: ${status}`);
+        
+        // Set status class
+        if (status === 'correct') {
+          btn.classList.add('correct');
+        } else if (status === 'incorrect') {
+          btn.classList.add('incorrect');
+        } else if (status === 'answered') {
+          btn.classList.add('answered');
+          console.log(`Question ${index + 1} marked as answered`);
+        }
+        
+        // Set active
+        if (index === examCurrentIndex) {
+          btn.classList.add('active');
+        }
+        
+        btn.onclick = function() {
+          goToExamQuestion(index);
+        };
+        
+        progressDiv.appendChild(btn);
+      });
+    }
+
+    function showExamQuestion() {
+      const question = examQuestions[examCurrentIndex];
+      const qType = question.type;
+      
+      console.log('Showing question', examCurrentIndex + 1, 'of', examQuestions.length, 'Type:', qType);
+      
+      // Hide all answer sections
+      document.querySelectorAll('.exam-answer-section').forEach(el => el.classList.add('hidden'));
+      
+      // Get type label
+      let typeLabel = '';
+      if (qType === 'typing') typeLabel = 'Typ je antwoord';
+      else if (qType === 'multiple_choice') typeLabel = 'Meerkeuze';
+      else if (qType === 'match') typeLabel = 'Koppel de vertaling';
+      
+      document.getElementById('examPrompt').textContent = `Vraag ${examCurrentIndex + 1} (${typeLabel}): ${question.prompt}`;
+      
+      // Show appropriate answer section
+      if (qType === 'typing') {
+        document.getElementById('examAnswerTyping').classList.remove('hidden');
+        document.getElementById('examAnswer').value = examAnswers[examCurrentIndex];
+        document.getElementById('examAnswer').focus();
+      } else if (qType === 'multiple_choice') {
+        document.getElementById('examAnswerMC').classList.remove('hidden');
+        renderExamMCOptions(question, examAnswers[examCurrentIndex]);
+      } else if (qType === 'match') {
+        document.getElementById('examAnswerMatch').classList.remove('hidden');
+        renderExamMatchQuestion(question, examMatchAssignments[examCurrentIndex]);
+      }
+      
+      // Update navigation buttons
+      document.getElementById('examPrev').disabled = examCurrentIndex === 0;
+      
+      const isLast = examCurrentIndex === examQuestions.length - 1;
+      document.getElementById('examNext').classList.toggle('hidden', isLast);
+      document.getElementById('examFinish').classList.toggle('hidden', !isLast);
+      
+      renderExamProgress();
+    }
+
+    function renderExamMCOptions(question, selectedAnswer) {
+      const container = document.getElementById('examMCOptions');
+      if (!container) {
+        console.error('examMCOptions container not found!');
+        return;
+      }
+      
+      container.innerHTML = '';
+      
+      console.log('=== Rendering MC Options ===');
+      console.log('Question:', question);
+      console.log('Options:', question.options);
+      console.log('Previously selected:', selectedAnswer);
+      console.log('Current question index:', examCurrentIndex);
+      
+      if (!question.options || question.options.length === 0) {
+        console.error('No options available for question!');
+        return;
+      }
+      
+      question.options.forEach((option, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'exam-mc-btn';
+        btn.textContent = option;
+        btn.setAttribute('data-option', option);
+        btn.setAttribute('data-index', idx);
+        
+        if (option === selectedAnswer) {
+          btn.classList.add('selected');
+        }
+        
+        container.appendChild(btn);
+      });
+      
+      console.log('Total buttons rendered:', container.children.length);
+      console.log('=== End Rendering MC Options ===');
+    }
+    
+    // Setup event delegation for MC buttons (only once)
+    let mcEventListenerSetup = false;
+    function setupMCEventDelegation() {
+      if (mcEventListenerSetup) return;
+      
+      const container = document.getElementById('examMCOptions');
+      if (!container) return;
+      
+      container.addEventListener('click', function(e) {
+        const btn = e.target.closest('.exam-mc-btn');
+        if (!btn) return;
+        
+        e.preventDefault();
+        e.stopPropagation();
+        
+        const option = btn.getAttribute('data-option');
+        console.log('=== MC Button Clicked (via delegation) ===');
+        console.log('Option clicked:', option);
+        console.log('Current index:', examCurrentIndex);
+        
+        // Deselect all
+        container.querySelectorAll('.exam-mc-btn').forEach(b => {
+          b.classList.remove('selected');
+        });
+        
+        // Select this one
+        btn.classList.add('selected');
+        
+        examAnswers[examCurrentIndex] = option;
+        examAnswerStatus[examCurrentIndex] = 'answered';
+        
+        console.log('Answer saved:', option);
+        console.log('Status updated to:', examAnswerStatus[examCurrentIndex]);
+        
+        renderExamProgress();
+        console.log('=== End MC Button Click ===');
+      });
+      
+      mcEventListenerSetup = true;
+      console.log('MC event delegation setup complete');
+    }
+
+    function renderExamMatchQuestion(question, savedAssignment) {
+      const container = document.getElementById('examMatchArea');
+      container.innerHTML = '';
+      
+      const matchData = question.matchData;
+      const assignments = savedAssignment || {};
+      
+      const board = document.createElement('div');
+      board.className = 'exam-match-board';
+      
+      const leftCol = document.createElement('div');
+      leftCol.className = 'exam-match-col';
+      
+      const rightCol = document.createElement('div');
+      rightCol.className = 'exam-match-col';
+      
+      // Render left items (draggable)
+      matchData.left.forEach(leftItem => {
+        const card = document.createElement('div');
+        card.className = 'exam-match-card';
+        card.textContent = leftItem;
+        card.setAttribute('draggable', 'true');
+        card.dataset.value = leftItem;
+        
+        card.addEventListener('dragstart', (e) => {
+          card.classList.add('dragging');
+          e.dataTransfer.setData('text/plain', leftItem);
+        });
+        
+        card.addEventListener('dragend', () => {
+          card.classList.remove('dragging');
+        });
+        
+        leftCol.appendChild(card);
+      });
+      
+      // Render right items (drop zones)
+      matchData.right.forEach(rightItem => {
+        const slot = document.createElement('div');
+        slot.className = 'exam-match-slot';
+        slot.dataset.value = rightItem;
+        
+        const label = document.createElement('div');
+        label.className = 'exam-match-label';
+        label.textContent = rightItem;
+        
+        const dropZone = document.createElement('div');
+        dropZone.className = 'exam-match-drop';
+        
+        const dropText = document.createElement('span');
+        dropText.textContent = assignments[rightItem] || 'Sleep hier...';
+        if (assignments[rightItem]) {
+          dropZone.classList.add('filled');
+        }
+        
+        dropZone.appendChild(dropText);
+        
+        dropZone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropZone.classList.add('drag-over');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+          dropZone.classList.remove('drag-over');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('drag-over');
+          const leftItem = e.dataTransfer.getData('text/plain');
+          
+          // Remove previous assignment of this left item
+          Object.keys(assignments).forEach(key => {
+            if (assignments[key] === leftItem) {
+              delete assignments[key];
+            }
+          });
+          
+          // Assign to this right item
+          assignments[rightItem] = leftItem;
+          examMatchAssignments[examCurrentIndex] = assignments;
+          examAnswerStatus[examCurrentIndex] = 'answered';
+          
+          // Re-render to update display
+          renderExamMatchQuestion(question, assignments);
+          renderExamProgress();
+        });
+        
+        slot.appendChild(label);
+        slot.appendChild(dropZone);
+        rightCol.appendChild(slot);
+      });
+      
+      board.appendChild(leftCol);
+      board.appendChild(rightCol);
+      container.appendChild(board);
+    }
+
+    function saveCurrentExamAnswer() {
+      const question = examQuestions[examCurrentIndex];
+      const qType = question.type;
+      
+      if (qType === 'typing') {
+        const answer = document.getElementById('examAnswer').value.trim();
+        examAnswers[examCurrentIndex] = answer;
+        if (answer) {
+          examAnswerStatus[examCurrentIndex] = 'answered';
+        } else {
+          examAnswerStatus[examCurrentIndex] = 'unanswered';
+        }
+      }
+      // MC and match already save on interaction
+    }
+
+    function goToExamQuestion(index) {
+      saveCurrentExamAnswer();
+      examCurrentIndex = index;
+      showExamQuestion();
+    }
+
+    function examPrevQuestion() {
+      if (examCurrentIndex > 0) {
+        saveCurrentExamAnswer();
+        examCurrentIndex--;
+        showExamQuestion();
+      }
+    }
+
+    function examNextQuestion() {
+      if (examCurrentIndex < examQuestions.length - 1) {
+        saveCurrentExamAnswer();
+        examCurrentIndex++;
+        console.log('Moving to next question, new index:', examCurrentIndex);
+        showExamQuestion();
+      }
+    }
+
+    function finishExam() {
+      saveCurrentExamAnswer();
+      
+      // Check all answers now
+      examQuestions.forEach((question, index) => {
+        const qType = question.type;
+        let isCorrect = false;
+        
+        if (qType === 'typing') {
+          const given = (examAnswers[index] || '').trim().toLowerCase();
+          const expected = question.answer.trim().toLowerCase();
+          isCorrect = given === expected && given !== '';
+        } else if (qType === 'multiple_choice') {
+          isCorrect = examAnswers[index] === question.answer;
+        } else if (qType === 'match') {
+          const assignments = examMatchAssignments[index] || {};
+          const correctPairs = question.matchData.correctPairs;
+          
+          // Check if the correct answer for the prompt is assigned
+          const promptAnswer = question.answer;
+          let foundCorrect = false;
+          
+          Object.entries(assignments).forEach(([right, left]) => {
+            if (correctPairs[left] === right && left === question.prompt) {
+              foundCorrect = true;
+            }
+          });
+          
+          isCorrect = foundCorrect;
+        }
+        
+        examAnswerStatus[index] = isCorrect ? 'correct' : 'incorrect';
+      });
+      
+      // Calculate score
+      const totalQuestions = examQuestions.length;
+      const correctAnswers = examAnswerStatus.filter(status => status === 'correct').length;
+      const percentage = Math.round((correctAnswers / totalQuestions) * 100);
+      
+      // Show results
+      document.getElementById('examPanel').classList.add('hidden');
+      document.getElementById('examResults').classList.remove('hidden');
+      
+      document.getElementById('examScorePercentage').textContent = `${percentage}%`;
+      document.getElementById('examScoreDetails').textContent = `${correctAnswers} van ${totalQuestions} vragen correct`;
+      
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('nl-NL', { 
+        weekday: 'long', 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      document.getElementById('examDate').textContent = dateStr;
+      
+      // Render progress buttons with colors for review
+      renderExamReviewProgress();
+    }
+    
+    function renderExamReviewProgress() {
+      const container = document.getElementById('examReviewProgress');
+      container.innerHTML = '';
+      
+      examQuestions.forEach((_, index) => {
+        const btn = document.createElement('button');
+        btn.className = 'exam-progress-btn';
+        btn.textContent = index + 1;
+        
+        const status = examAnswerStatus[index];
+        if (status === 'correct') {
+          btn.classList.add('correct');
+        } else if (status === 'incorrect') {
+          btn.classList.add('incorrect');
+        }
+        
+        btn.addEventListener('click', () => reviewExamQuestion(index));
+        container.appendChild(btn);
+      });
+    }
+    
+    function reviewExamQuestion(index) {
+      const question = examQuestions[index];
+      const reviewPanel = document.getElementById('examReview');
+      
+      reviewPanel.classList.remove('hidden');
+      
+      // Get type label
+      let typeLabel = '';
+      if (question.type === 'typing') typeLabel = 'Typ je antwoord';
+      else if (question.type === 'multiple_choice') typeLabel = 'Meerkeuze';
+      else if (question.type === 'match') typeLabel = 'Koppel de vertaling';
+      
+      document.getElementById('examReviewQuestionTitle').textContent = 
+        `Vraag ${index + 1} (${typeLabel}): ${question.prompt}`;
+      
+      // Show user's answer
+      const yourAnswerDiv = document.getElementById('examReviewYourAnswer');
+      const correctAnswerDiv = document.getElementById('examReviewCorrectAnswer');
+      
+      let yourAnswer = examAnswers[index];
+      if (!yourAnswer || yourAnswer === '') {
+        yourAnswer = '(Niet beantwoord)';
+      }
+      
+      if (question.type === 'match') {
+        // For match questions, show what was matched
+        const assignments = examMatchAssignments[index] || {};
+        yourAnswer = `${question.prompt} → ${assignments[question.answer] || '(Niet gekoppeld)'}`;
+      }
+      
+      yourAnswerDiv.textContent = yourAnswer;
+      
+      // Add correct/incorrect class to user answer
+      if (examAnswerStatus[index] === 'correct') {
+        yourAnswerDiv.className = 'review-answer-text correct';
+      } else {
+        yourAnswerDiv.className = 'review-answer-text incorrect';
+      }
+      
+      // Show correct answer
+      let correctAnswer = question.answer;
+      if (question.type === 'match') {
+        correctAnswer = `${question.prompt} → ${question.answer}`;
+      }
+      correctAnswerDiv.textContent = correctAnswer;
     }
 
     async function checkTypingAnswer() {
@@ -701,6 +1302,26 @@
     document.getElementById('checkReading').addEventListener('click', checkReadingExam);
     document.getElementById('newGrammar').addEventListener('click', loadGrammarExercise);
     document.getElementById('checkGrammar').addEventListener('click', checkGrammarExercise);
+    
+    // Exam button listeners
+    document.getElementById('examPrev').addEventListener('click', examPrevQuestion);
+    document.getElementById('examNext').addEventListener('click', examNextQuestion);
+    document.getElementById('examFinish').addEventListener('click', finishExam);
+    document.getElementById('examRestart').addEventListener('click', loadExam);
+    document.getElementById('examReviewClose').addEventListener('click', () => {
+      document.getElementById('examReview').classList.add('hidden');
+    });
+    
+    // Allow Enter key to move to next question in exam
+    document.getElementById('examAnswer').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        if (examCurrentIndex === examQuestions.length - 1) {
+          finishExam();
+        } else {
+          examNextQuestion();
+        }
+      }
+    });
   </script>
 </body>
 </html>

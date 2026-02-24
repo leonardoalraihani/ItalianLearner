@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Italian B1 Trainer</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'trainer/style.css' %}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="/">Italian B1 Trainer</a>
+      <div class="nav-links">
+        <a href="/woordtrainer">Woordtrainer</a>
+        <a href="/begrijpend-lezen">Begrijpend Lezen</a>
+        <a href="/grammatica">Grammatica</a>
+        <a href="/word-adder">Woorden Toevoegen</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="hero">
+      <h1>Italiaans leren op B1-niveau</h1>
+      <p class="subtitle">Welkom bij de Italian B1 Trainer - Kies een module om te beginnen</p>
+    </header>
+
+    <div class="home-grid">
+      <a href="/woordtrainer" class="home-card">
+        <div class="home-card-icon">📚</div>
+        <h2>Woordtrainer</h2>
+        <p class="home-card-description">Oefen woordenschat met verschillende leermodi: flashcards, typing, multiple choice, listening en meer.</p>
+        <div class="home-card-stats">
+          <span>{{ total_words }} unieke woorden</span>
+          <span>7 leermodi</span>
+        </div>
+      </a>
+
+      <a href="/begrijpend-lezen" class="home-card">
+        <div class="home-card-icon">📖</div>
+        <h2>Begrijpend Lezen</h2>
+        <p class="home-card-description">Lees B1-niveau teksten en test je begrip met meerkeuzevragen.</p>
+        <div class="home-card-stats">
+          <span>{{ reading_exams_count }} verhalen</span>
+          <span>CEFR B1 niveau</span>
+        </div>
+      </a>
+
+      <a href="/grammatica" class="home-card">
+        <div class="home-card-icon">✏️</div>
+        <h2>Grammatica</h2>
+        <p class="home-card-description">Oefen werkwoorden en grammaticaregels met invuloefeningen.</p>
+        <div class="home-card-stats">
+          <span>B1 werkwoorden</span>
+          <span>Meerdere tijden</span>
+        </div>
+      </a>
+
+      <a href="/word-adder" class="home-card">
+        <div class="home-card-icon">➕</div>
+        <h2>Woorden Toevoegen</h2>
+        <p class="home-card-description">Voeg nieuwe Nederlandse en Italiaanse woordparen toe aan je woordenschat.</p>
+        <div class="home-card-stats">
+          <span>Automatische vertaling</span>
+          <span>Secties beheer</span>
+        </div>
+      </a>
+    </div>
+  </main>
+
+  <style>
+    .home-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 2rem;
+      margin: 3rem 0;
+    }
+
+    .home-card {
+      background: white;
+      border-radius: 16px;
+      padding: 2rem;
+      text-align: center;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      transition: all 0.3s ease;
+      border: 2px solid transparent;
+    }
+
+    .home-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 30px rgba(14, 165, 233, 0.2);
+      border-color: var(--accent);
+    }
+
+    .home-card-icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+    }
+
+    .home-card h2 {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      color: var(--ink);
+    }
+
+    .home-card-description {
+      color: var(--ink-muted);
+      line-height: 1.6;
+      margin-bottom: 1.5rem;
+      min-height: 3.2rem;
+    }
+
+    .home-card-stats {
+      display: flex;
+      justify-content: center;
+      gap: 1.5rem;
+      font-size: 0.85rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .home-card-stats span {
+      background: rgba(14, 165, 233, 0.1);
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+    }
+  </style>
+</body>
+</html>

@@ -118,13 +118,47 @@ def index(request):
     
     return render(
         request,
-        "trainer/index.html",
+        "trainer/home.html",
         {
             "sections": sections,
             "total_words": all_vocab_count,
             "total_entries": all_entries_count,
             "reading_exams_count": len(_get_reading_stories()),
         },
+    )
+
+
+def vocabulary_page(request):
+    sections = list(Section.objects.all().values('id', 'name'))
+    all_vocab_count = len(get_unique_vocab())
+    all_entries_count = len(_get_vocab())
+    
+    return render(
+        request,
+        "trainer/vocabulary.html",
+        {
+            "sections": sections,
+            "total_words": all_vocab_count,
+            "total_entries": all_entries_count,
+        },
+    )
+
+
+def reading_page(request):
+    return render(
+        request,
+        "trainer/reading.html",
+        {
+            "reading_exams_count": len(_get_reading_stories()),
+        },
+    )
+
+
+def grammar_page(request):
+    return render(
+        request,
+        "trainer/grammar.html",
+        {},
     )
 
 
@@ -297,6 +331,96 @@ def grammar_exercise(request):
     return JsonResponse(item)
 
 
+def exam_questions(request):
+    """Get 25 (or fewer) random questions for exam mode with mixed question types"""
+    direction = request.GET.get("direction", "it_to_nl")
+    section_id = request.GET.get("section")
+    section_id = int(section_id) if section_id else None
+    
+    unique_vocab = get_unique_vocab(section_id)
+    
+    # Get max 25 questions
+    max_questions = min(25, len(unique_vocab))
+    if max_questions == 0:
+        return JsonResponse({"error": "No vocabulary available"}, status=400)
+    
+    # Randomly sample questions
+    selected_vocab = random.sample(unique_vocab, max_questions)
+    
+    # Define question types
+    question_types = ['typing', 'multiple_choice', 'match']
+    
+    questions = []
+    answer_key = "italian" if direction == "nl_to_it" else "dutch"
+    
+    for index, item in enumerate(selected_vocab):
+        if direction == "nl_to_it":
+            prompt = item["dutch"]
+            answer = item["italian"]
+        else:
+            prompt = item["italian"]
+            answer = item["dutch"]
+        
+        # Cycle through question types
+        q_type = question_types[index % len(question_types)]
+        
+        question = {
+            "prompt": prompt,
+            "answer": answer,
+            "type": q_type
+        }
+        
+        # Add extra data for specific question types
+        if q_type == 'multiple_choice':
+            # Generate 3 distractors
+            pool = list({
+                entry[answer_key]
+                for entry in unique_vocab
+                if entry[answer_key] != answer
+            })
+            if len(pool) >= 3:
+                distractors = random.sample(pool, 3)
+            else:
+                distractors = pool
+            options = distractors + [answer]
+            random.shuffle(options)
+            question['options'] = options
+            
+        elif q_type == 'match':
+            # For match type, provide 4 pairs to match (including the correct one)
+            other_vocab = [v for v in unique_vocab if v != item]
+            if len(other_vocab) >= 3:
+                match_items = random.sample(other_vocab, 3) + [item]
+            else:
+                match_items = other_vocab + [item]
+            random.shuffle(match_items)
+            
+            if direction == "nl_to_it":
+                left_items = [v["dutch"] for v in match_items]
+                right_items = [v["italian"] for v in match_items]
+            else:
+                left_items = [v["italian"] for v in match_items]
+                right_items = [v["dutch"] for v in match_items]
+            
+            # Shuffle right items
+            shuffled_right = right_items.copy()
+            random.shuffle(shuffled_right)
+            
+            question['matchData'] = {
+                'left': left_items,
+                'right': shuffled_right,
+                'correctPairs': dict(zip(left_items, right_items))
+            }
+        
+        questions.append(question)
+    
+    return JsonResponse({
+        "questions": questions,
+        "direction": direction,
+        "total": len(questions)
+    })
+
+
 @csrf_exempt
 def check_answer(request):
     if request.method != "POST":
@@ -434,3 +558,79 @@ def add_vocabulary(request):
         print(f"Error adding vocabulary: {e}")
         print(traceback.format_exc())
         return JsonResponse({"error": str(e)}, status=500)
+
+def micro_reading(request):
+    """Generate a short reading passage with vocabulary words and a multiple choice question"""
+    direction = request.GET.get("direction", "it_to_nl")
+    section_id = request.GET.get("section")
+    section_id = int(section_id) if section_id else None
+    
+    unique_vocab = get_unique_vocab(section_id)
+    
+    if len(unique_vocab) < 4:
+        return JsonResponse({"error": "Not enough vocabulary available for micro reading"}, status=400)
+    
+    # Select 4 random words to include in the passage
+    selected_words = random.sample(unique_vocab, min(4, len(unique_vocab)))
+    
+    # Pick one word to ask about
+    target_word = random.choice(selected_words)
+    
+    if direction == "nl_to_it":
+        # Reading text in Italian, question about Dutch translation
+        words_to_use = [w["italian"] for w in selected_words]
+        question_word = target_word["italian"]
+        correct_answer = target_word["dutch"]
+        
+        # Generate distractors from Dutch words
+        distractor_pool = [w["dutch"] for w in unique_vocab if w["dutch"] != correct_answer]
+    else:
+        # Reading text in Dutch, question about Italian translation  
+        words_to_use = [w["dutch"] for w in selected_words]
+        question_word = target_word["dutch"]
+        correct_answer = target_word["italian"]
+        
+        # Generate distractors from Italian words
+        distractor_pool = [w["italian"] for w in unique_vocab if w["italian"] != correct_answer]
+    
+    # Simple text templates
+    if direction == "nl_to_it":
+        # Italian text templates
+        templates = [
+            f"In de klas leren we nieuwe woorden. Vandaag zijn we bezig met: {', '.join(words_to_use[:-1])} en {words_to_use[-1]}. Het is belangrijk om elke dag te oefenen.",
+            f"Mijn favoriete woorden deze week zijn {', '.join(words_to_use[:-1])} en {words_to_use[-1]}. Ik gebruik ze vaak in gesprekken.",
+            f"Bij het begin van de les schrijft de leraar deze woorden op het bord: {', '.join(words_to_use)}. We moeten ze allemaal onthouden.",
+            f"In mijn woordenboek staan veel interessante woorden, zoals {', '.join(words_to_use[:-1])} en {words_to_use[-1]}. Elk woord heeft een speciale betekenis."
+        ]
+    else:
+        # Dutch text templates
+        templates = [
+            f"Nella classe impariamo nuove parole. Oggi stiamo studiando: {', '.join(words_to_use[:-1])} e {words_to_use[-1]}. È importante esercitarsi ogni giorno.",
+            f"Le mie parole preferite questa settimana sono {', '.join(words_to_use[:-1])} e {words_to_use[-1]}. Le uso spesso nelle conversazioni.",
+            f"All'inizio della lezione l'insegnante scrive queste parole sulla lavagna: {', '.join(words_to_use)}. Dobbiamo ricordarle tutte.",
+            f"Nel mio dizionario ci sono molte parole interessanti, come {', '.join(words_to_use[:-1])} e {words_to_use[-1]}. Ogni parola ha un significato speciale."
+        ]
+    
+    text = random.choice(templates)
+    
+    # Generate question
+    if direction == "nl_to_it":
+        question = f"Wat betekent '{question_word}' in het Nederlands?"
+    else:
+        question = f"Cosa significa '{question_word}' in italiano?"
+    
+    # Generate 3 distractors
+    if len(distractor_pool) >= 3:
+        distractors = random.sample(distractor_pool, 3)
+    else:
+        distractors = distractor_pool + [correct_answer] * (3 - len(distractor_pool))
+    
+    options = distractors + [correct_answer]
+    random.shuffle(options)
+    
+    return JsonResponse({
+        "text": text,
+        "question": question,
+        "options": options,
+        "answer": correct_answer
+    })

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Begrijpend Lezen - Italian B1 Trainer</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'trainer/style.css' %}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="/">Italian B1 Trainer</a>
+      <div class="nav-links">
+        <a href="/woordtrainer">Woordtrainer</a>
+        <a href="/begrijpend-lezen">Begrijpend Lezen</a>
+        <a href="/grammatica">Grammatica</a>
+        <a href="/word-adder">Woorden Toevoegen</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="hero">
+      <h1>Begrijpend Lezen</h1>
+      <p class="subtitle">CEFR B1-niveau verhalen met meerkeuzevragen</p>
+    </header>
+
+    <section class="card">
+      <h2>Leesexamen</h2>
+      <p class="subtitle">Krijg telkens een willekeurig B1-verhaal met meerkeuzevragen.</p>
+      <p class="exam-count">{{ reading_exams_count }} examens beschikbaar</p>
+
+      <div class="actions">
+        <button id="newReading" class="btn-primary">Nieuw leesexamen</button>
+        <button id="checkReading" class="secondary">Controleer antwoorden<span id="readingScore"></span></button>
+      </div>
+
+      <p id="readingLevel" class="mode-label"></p>
+      <h3 id="readingTitle">Klik op Nieuw leesexamen</h3>
+      <p id="readingText" class="reading-text"></p>
+
+      <div id="readingQuestions" class="reading-questions"></div>
+      <p id="readingFeedback" class="feedback"></p>
+    </section>
+  </main>
+
+  <script>
+    let currentReading = null;
+
+    function renderReadingQuestions(questions) {
+      const container = document.getElementById('readingQuestions');
+      container.innerHTML = '';
+      questions.forEach((q, index) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'reading-question';
+
+        const prompt = document.createElement('p');
+        prompt.className = 'reading-question-text';
+        prompt.textContent = `${index + 1}. ${q.question}`;
+        wrap.appendChild(prompt);
+
+        const options = document.createElement('div');
+        options.className = 'reading-options';
+
+        (q.options || []).forEach(option => {
+          const label = document.createElement('label');
+          const input = document.createElement('input');
+          input.type = 'radio';
+          input.name = `reading-q-${index}`;
+          input.value = option;
+          label.appendChild(input);
+          label.append(` ${option}`);
+          options.appendChild(label);
+        });
+
+        wrap.appendChild(options);
+        container.appendChild(wrap);
+      });
+    }
+
+   async function loadReadingExam() {
+      const response = await fetch('/api/reading');
+      const data = await response.json();
+
+      currentReading = data;
+      document.getElementById('readingLevel').textContent = `Niveau: ${data.level}`;
+      document.getElementById('readingTitle').textContent = data.title;
+      document.getElementById('readingText').textContent = data.text;
+      document.getElementById('readingFeedback').textContent = '';
+      document.getElementById('readingScore').textContent = '';
+      renderReadingQuestions(data.questions || []);
+      
+      // Clear any previous feedback styling
+      document.querySelectorAll('.reading-options label').forEach(label => {
+        label.classList.remove('correct-answer', 'incorrect-answer');
+      });
+    }
+
+    function checkReadingExam() {
+      if (!currentReading) {
+        document.getElementById('readingFeedback').textContent = 'Laad eerst een leesexamen.';
+        return;
+      }
+
+      // Clear previous feedback styling
+      document.querySelectorAll('.reading-options label').forEach(label => {
+        label.classList.remove('correct-answer', 'incorrect-answer');
+      });
+
+      let correct = 0;
+      let answered = 0;
+
+      (currentReading.questions || []).forEach((question, index) => {
+        const selected = document.querySelector(`input[name="reading-q-${index}"]:checked`);
+        const correctAnswer = question.answer;
+        
+        if (!selected) {
+          return;
+        }
+        answered += 1;
+        
+        const selectedLabel = selected.parentElement;
+        
+        if (selected.value === correctAnswer) {
+          correct += 1;
+          selectedLabel.classList.add('correct-answer');
+        } else {
+          selectedLabel.classList.add('incorrect-answer');
+          
+          // Also highlight the correct answer
+          const allInputs = document.querySelectorAll(`input[name="reading-q-${index}"]`);
+          allInputs.forEach(input => {
+            if (input.value === correctAnswer) {
+              input.parentElement.classList.add('correct-answer');
+            }
+          });
+        }
+      });
+
+      document.getElementById('readingScore').textContent = ` — Score: ${correct}/${currentReading.questions.length} goed (${answered} beantwoord)`;
+    }
+
+    document.getElementById('newReading').addEventListener('click', loadReadingExam);
+    document.getElementById('checkReading').addEventListener('click', checkReadingExam);
+  </script>
+</body>
+</html>

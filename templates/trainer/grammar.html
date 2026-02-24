@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grammatica - Italian B1 Trainer</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'trainer/style.css' %}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="/">Italian B1 Trainer</a>
+      <div class="nav-links">
+        <a href="/woordtrainer">Woordtrainer</a>
+        <a href="/begrijpend-lezen">Begrijpend Lezen</a>
+        <a href="/grammatica">Grammatica</a>
+        <a href="/word-adder">Woorden Toevoegen</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="hero">
+      <h1>Grammatica</h1>
+      <p class="subtitle">Oefen B1 werkwoorden en grammaticaregels</p>
+    </header>
+
+    <section class="card">
+      <h2>Grammatica oefeningen (B1)</h2>
+      <p class="subtitle">Oefen de belangrijkste B1-werkwoorden met invuloefeningen.</p>
+
+      <div class="actions">
+        <button id="newGrammar" class="btn-primary">Nieuwe oefening</button>
+        <button id="checkGrammar" class="secondary">Controleer antwoord</button>
+      </div>
+
+      <p id="grammarMeta" class="mode-label"></p>
+      <h3 id="grammarPrompt">Klik op Nieuwe oefening</h3>
+      <div id="grammarOptions" class="grammar-options"></div>
+      <p id="grammarFeedback" class="feedback"></p>
+    </section>
+  </main>
+
+  <script>
+    let currentGrammar = null;
+
+    function renderGrammarOptions(options) {
+      const container = document.getElementById('grammarOptions');
+      container.innerHTML = '';
+      options.forEach((option) => {
+        const label = document.createElement('label');
+        label.className = 'grammar-option';
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'grammar-answer';
+        input.value = option;
+        label.appendChild(input);
+        label.append(` ${option}`);
+        container.appendChild(label);
+      });
+    }
+
+    async function loadGrammarExercise() {
+      const response = await fetch('/api/grammar');
+      const data = await response.json();
+
+      currentGrammar = data;
+      document.getElementById('grammarMeta').textContent = `${data.verb} · ${data.tense}`;
+      document.getElementById('grammarPrompt').textContent = data.prompt;
+      document.getElementById('grammarFeedback').textContent = '';
+      renderGrammarOptions(data.options || []);
+      document.querySelectorAll('.grammar-option').forEach(label => {
+        label.classList.remove('correct-answer', 'incorrect-answer');
+      });
+    }
+
+    function checkGrammarExercise() {
+      if (!currentGrammar) {
+        document.getElementById('grammarFeedback').textContent = 'Laad eerst een oefening.';
+        return;
+      }
+
+      document.querySelectorAll('.grammar-option').forEach(label => {
+        label.classList.remove('correct-answer', 'incorrect-answer');
+      });
+
+      const selected = document.querySelector('input[name="grammar-answer"]:checked');
+      if (!selected) {
+        document.getElementById('grammarFeedback').textContent = 'Kies een antwoord.';
+        return;
+      }
+
+      const correctAnswer = currentGrammar.answer;
+      const selectedLabel = selected.parentElement;
+
+      if (selected.value === correctAnswer) {
+        selectedLabel.classList.add('correct-answer');
+        document.getElementById('grammarFeedback').textContent = '✅ Correct!';
+      } else {
+        selectedLabel.classList.add('incorrect-answer');
+        document.getElementById('grammarFeedback').textContent = `❌ Niet juist. Correct antwoord: ${correctAnswer}`;
+
+        const allInputs = document.querySelectorAll('input[name="grammar-answer"]');
+        allInputs.forEach(input => {
+          if (input.value === correctAnswer) {
+            input.parentElement.classList.add('correct-answer');
+          }
+        });
+      }
+    }
+
+    document.getElementById('newGrammar').addEventListener('click', loadGrammarExercise);
+    document.getElementById('checkGrammar').addEventListener('click', checkGrammarExercise);
+  </script>
+</body>
+</html>
