@@ -163,6 +163,9 @@ def grammar_page(request):
 
 
 def _build_prompt(item, direction):
+    if not item:
+        return {"prompt": "", "answer": "", "direction": direction, "label": ""}
+
     if direction == "nl_to_it":
         return {
             "prompt": item["dutch"],
@@ -620,11 +623,8 @@ def micro_reading(request):
         question = f"Cosa significa '{question_word}' in italiano?"
     
     # Generate 3 distractors
-    if len(distractor_pool) >= 3:
-        distractors = random.sample(distractor_pool, 3)
-    else:
-        distractors = distractor_pool + [correct_answer] * (3 - len(distractor_pool))
-    
+    distractors = random.sample(distractor_pool, min(3, len(distractor_pool)))
+
     options = distractors + [correct_answer]
     random.shuffle(options)
     
