@@ -276,9 +276,12 @@
         // Update UI
         dutchInput.value = '';
         dutchInput.focus();
+        const note = data.input_was_italian
+          ? ' (Italiaanse invoer herkend)'
+          : '';
         feedbackDiv.innerHTML = `
           <div class="success-message">
-            ✓ "${data.dutch}" → "${data.italian}" toegevoegd!
+            ✓ "${escapeHtml(data.dutch)}" → "${escapeHtml(data.italian)}" toegevoegd!${note}
           </div>
         `;
 

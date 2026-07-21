@@ -482,7 +482,7 @@ def word_adder(request):
 
 @csrf_exempt
 def add_vocabulary(request):
-    """API endpoint to add a Dutch word and automatically translate it to Italian"""
+    """API endpoint to add a word and resolve Dutch/Italian automatically."""
     if request.method != "POST":
         return JsonResponse({"detail": "Method not allowed"}, status=405)
 
@@ -491,40 +491,38 @@ def add_vocabulary(request):
     except json.JSONDecodeError:
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
-    dutch_word = (body.get("dutch") or "").strip()
+    user_word = (body.get("dutch") or body.get("word") or "").strip()
     section_id = body.get("section")
-    
-    if not dutch_word:
+
+    if not user_word:
         return JsonResponse({"error": "Dutch word is required"}, status=400)
 
     try:
-        from deep_translator import GoogleTranslator
+        from .translation import resolve_vocabulary_pair
     except ImportError:
         return JsonResponse({"error": "Translation library not installed"}, status=500)
 
     try:
-        translator = GoogleTranslator(source='nl', target='it')
-        # Translate Dutch to Italian
-        italian_word = translator.translate(dutch_word).strip()
-        
-        if not italian_word:
-            return JsonResponse({"error": "Translation failed"}, status=500)
+        pair = resolve_vocabulary_pair(user_word)
+        dutch_word = pair.dutch
+        italian_word = pair.italian
 
         # Check if this pair already exists
         existing = VocabularyPair.objects.filter(
             italian=italian_word,
-            dutch=dutch_word
+            dutch=dutch_word,
         ).first()
-        
+
         if existing:
             return JsonResponse({
                 "success": True,
                 "message": "Word pair already exists",
                 "italian": italian_word,
                 "dutch": dutch_word,
-                "id": existing.id
+                "id": existing.id,
+                "input_was_italian": pair.input_was_italian,
             })
-        
+
         # Get the section if provided
         section = None
         if section_id:
@@ -532,27 +530,30 @@ def add_vocabulary(request):
                 section = Section.objects.get(id=section_id)
             except Section.DoesNotExist:
                 return JsonResponse({"error": "Invalid section ID"}, status=400)
-        
-        # Create new vocabulary pair
+
         vocab_pair = VocabularyPair.objects.create(
             italian=italian_word,
             dutch=dutch_word,
-            section=section
+            section=section,
         )
-        
-        # Clear the cache to update the word list
+
         global _VOCAB_CACHE, _UNIQUE_VOCAB_CACHE
         _VOCAB_CACHE = {}
         _UNIQUE_VOCAB_CACHE = {}
-        
+
+        message = "Word added successfully"
+        if pair.input_was_italian:
+            message = "Italian input detected; stored with Dutch translation"
+
         return JsonResponse({
             "success": True,
-            "message": "Word added successfully",
+            "message": message,
             "italian": italian_word,
             "dutch": dutch_word,
-            "id": vocab_pair.id
+            "id": vocab_pair.id,
+            "input_was_italian": pair.input_was_italian,
         })
-        
+
     except Exception as e:
         import traceback
         print(f"Error adding vocabulary: {e}")
