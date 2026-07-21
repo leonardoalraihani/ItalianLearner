@@ -10,9 +10,12 @@ ALLOWED_HOSTS = [
     "127.0.0.1",
 ]
 CSRF_TRUSTED_ORIGINS = [
+    "https://leonardc.duckdns.org",
     "http://leonardc.duckdns.org",
+    "https://84.234.99.120",
     "http://84.234.99.120",
     "http://84.234.99.120:8000",
+    "https://84.234.99.120:8000",
 ]
 USE_X_FORWARDED_HOST = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
