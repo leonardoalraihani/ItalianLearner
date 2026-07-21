@@ -42,7 +42,6 @@ CLIENT_PAYLOAD=$(jq -n \
     redirectUris: [($base + "/oidc/callback/")],
     webOrigins: [$base],
     attributes: {
-      "pkce.code.challenge.method": "S256",
       "post.logout.redirect.uris": ($base + "/*")
     }
   }')
